@@ -16,14 +16,17 @@
     "verify:done": "node scripts/verify-done-loop.mjs"
   },
   "dependencies": {
+    "@fontsource/roboto": "^5.3.1",
     "@hono/node-server": "^1.14.1",
     "better-sqlite3": "^11.9.1",
     "chokidar": "^4.0.3",
     "hono": "^4.7.8",
     "music-metadata": "^11.2.1",
+    "virtua": "^0.56.0",
     "zod": "^3.24.4"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.52.0",
     "@sveltejs/vite-plugin-svelte": "^5.0.3",
     "@types/better-sqlite3": "^7.6.13",
