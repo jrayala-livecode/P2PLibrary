@@ -1,39 +1,48 @@
 import { spawnSync } from "node:child_process";
-import { readdirSync, readFileSync, existsSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 const requiredE2e = [
-  "search.spec.ts",
-  "play-local.spec.ts",
-  "play-download.spec.ts",
-  "library.spec.ts",
-  "review.spec.ts",
-  "settings.spec.ts",
-  "album-queue.spec.ts",
-  "playlist.spec.ts",
-  "artist-nav.spec.ts",
+  "search",
+  "play-local",
+  "play-download",
+  "library",
+  "review",
+  "settings",
+  "album-queue",
+  "playlist",
+  "artist-nav",
+  "virtual-list",
+  "scroll-restore",
+  "router",
+  "player",
+  "mobile",
+  "visual",
+  "a11y",
 ];
+const requiredUnit = ["dedup", "routes", "pageLoader", "queueLogic"];
 
-const e2eDir = join(process.cwd(), "tests/e2e");
-const present = new Set(readdirSync(e2eDir));
-const missing = requiredE2e.filter((f) => !present.has(f));
+const missing = [
+  ...requiredE2e.map((name) => join("tests/e2e", `${name}.spec.ts`)),
+  ...requiredUnit.map((name) => join("tests/unit", `${name}.test.ts`)),
+].filter((file) => !existsSync(join(process.cwd(), file)));
 if (missing.length) {
-  console.error("Missing e2e specs:", missing.join(", "));
+  console.error("Missing tests:", missing.join(", "));
   process.exit(1);
 }
 
-const unitDir = join(process.cwd(), "tests/unit");
-if (!existsSync(join(unitDir, "dedup.test.ts"))) {
-  console.error("Missing dedup unit test");
-  process.exit(1);
+// The e2e server serves the built UI, so the build has to come before Playwright.
+const steps = [["run", "check"], ["test"], ["run", "build"], ["run", "test:e2e"]];
+
+for (const args of steps) {
+  const run = spawnSync("npm", args, {
+    stdio: "inherit",
+    shell: true,
+    env: { ...process.env, CI: "1" },
+  });
+  if (run.status !== 0) process.exit(run.status ?? 1);
 }
 
-console.log("Running verify:done checklist…");
-const unit = spawnSync("npm", ["test"], { stdio: "inherit", shell: true });
-if (unit.status !== 0) process.exit(unit.status ?? 1);
-
-const e2e = spawnSync("npm", ["run", "test:e2e"], { stdio: "inherit", shell: true });
-if (e2e.status !== 0) process.exit(e2e.status ?? 1);
-
-console.log("Done Loop criteria covered by tests: download, play, dedupe, album queue, UI routes.");
-process.exit(0);
+console.log(
+  "verify:done passed: types, unit, integration, and e2e (paging, scroll restore, router, player, mobile, visual, a11y).",
+);
