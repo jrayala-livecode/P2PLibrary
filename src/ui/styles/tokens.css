@@ -1,29 +1,31 @@
 :root {
-  --bg: #f6f4f0;
-  --bg-elevated: #ffffffcc;
-  --bg-rail: #efece6;
-  --ink: #1a1917;
-  --muted: #6a6660;
-  --line: #e0dbd2;
-  --accent: #c41212;
-  --accent-soft: #f4e4e2;
-  --danger: #8b3a3a;
+  --bg: #0a0a0a;
+  --bg-elevated: #121212;
+  --bg-highlight: #1a1a1a;
+  --bg-rail: #000000;
+  --ink: #f0f0f0;
+  --muted: #a7a7a7;
+  --muted-deep: #6a6a6a;
+  --line: #282828;
+  --accent: #ff0033;
+  --danger: #ff6b6b;
   --space-1: 0.35rem;
-  --space-2: 0.75rem;
-  --space-3: 1.25rem;
-  --space-4: 2rem;
-  --space-5: 3rem;
-  --space-6: 4.5rem;
+  --space-2: 0.7rem;
+  --space-3: 1.15rem;
+  --space-4: 1.75rem;
+  --space-5: 2.75rem;
+  --space-6: 4rem;
   --font: "IBM Plex Sans", "Segoe UI", sans-serif;
   --fs: 14.5px;
   --fs-sm: 12.5px;
-  --fs-lg: 24px;
-  --fs-xl: 32px;
-  --lh: 1.5;
-  --rail-w: 14rem;
-  --player-h: 4.5rem;
+  --fs-lg: 22px;
+  --fs-xl: 40px;
+  --lh: 1.45;
+  --rail-w: 15rem;
+  --player-h: 4.75rem;
   --radius: 999px;
-  --radius-sm: 8px;
+  --radius-sm: 6px;
+  --max: 1120px;
 }
 
 * {
@@ -44,6 +46,7 @@ body {
 button,
 input {
   font: inherit;
+  color: inherit;
 }
 
 a {
@@ -53,21 +56,19 @@ a {
 
 button {
   cursor: pointer;
-  border: 1px solid transparent;
+  border: 0;
   background: transparent;
-  color: var(--ink);
   padding: 0.45rem 0.9rem;
   border-radius: var(--radius-sm);
 }
 
 button.primary {
   background: var(--accent);
-  border-color: var(--accent);
   color: #fff;
 }
 
 button:disabled {
-  opacity: 0.45;
+  opacity: 0.4;
   cursor: default;
 }
 
@@ -78,4 +79,13 @@ input[type="number"] {
   border: 0;
   background: transparent;
   outline: none;
+}
+
+::-webkit-scrollbar {
+  height: 8px;
+  width: 8px;
+}
+::-webkit-scrollbar-thumb {
+  background: #333;
+  border-radius: 8px;
 }

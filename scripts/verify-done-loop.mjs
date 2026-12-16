@@ -10,6 +10,8 @@ const requiredE2e = [
   "review.spec.ts",
   "settings.spec.ts",
   "album-queue.spec.ts",
+  "playlist.spec.ts",
+  "artist-nav.spec.ts",
 ];
 
 const e2eDir = join(process.cwd(), "tests/e2e");

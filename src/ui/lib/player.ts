@@ -5,20 +5,26 @@ export type PlayerState = {
   recordingMbid: string | null;
   title: string;
   artist: string;
+  artistMbid: string | null;
+  coverUrl: string | null;
   status: string;
   streamUrl: string | null;
   jobId: string | null;
   error: string | null;
+  queue: string[];
 };
 
 export const player = writable<PlayerState>({
   recordingMbid: null,
   title: "",
   artist: "",
+  artistMbid: null,
+  coverUrl: null,
   status: "idle",
   streamUrl: null,
   jobId: null,
   error: null,
+  queue: [],
 });
 
 let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -30,19 +36,25 @@ function stopPoll() {
 
 export async function playTrack(opts: {
   recordingMbid: string;
-  releaseMbid?: string;
+  releaseMbid?: string | null;
   title: string;
   artist: string;
+  artistMbid?: string | null;
+  coverUrl?: string | null;
+  queue?: string[];
 }) {
   stopPoll();
   player.set({
     recordingMbid: opts.recordingMbid,
     title: opts.title,
     artist: opts.artist,
+    artistMbid: opts.artistMbid ?? null,
+    coverUrl: opts.coverUrl ?? null,
     status: "resolving",
     streamUrl: null,
     jobId: null,
     error: null,
+    queue: opts.queue ?? [],
   });
 
   const result = await api<{

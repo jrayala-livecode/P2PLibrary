@@ -1,39 +1,52 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "../lib/api";
+  import type { CatalogTrack } from "../lib/types";
+  import SongRow from "../components/SongRow.svelte";
+  import CoverArt from "../components/CoverArt.svelte";
 
   let {
     onPlay,
+    onAdd,
+    onArtist,
+    onPlaylist,
   }: {
-    onPlay: (t: { recordingMbid: string; title: string; artist: string }) => void;
+    onPlay: (t: CatalogTrack) => void;
+    onAdd: (t: CatalogTrack) => void;
+    onArtist: (id: string) => void;
+    onPlaylist: (id: string) => void;
   } = $props();
 
-  type Tab = "songs" | "albums" | "artists";
+  type Tab = "playlists" | "songs" | "albums" | "artists";
+  let tab = $state<Tab>("playlists");
+  let tracks = $state<CatalogTrack[]>([]);
+  let playlists = $state<Array<{ id: string; name: string; trackCount: number }>>([]);
+  let newName = $state("");
 
-  let tab = $state<Tab>("songs");
-  let tracks = $state<
-    Array<{
-      recording_mbid: string | null;
-      title: string | null;
-      artist: string | null;
-      album: string | null;
-    }>
-  >([]);
-
-  onMount(async () => {
+  async function load() {
     tracks = await api("/api/library");
-  });
+    playlists = await api("/api/playlists");
+  }
+
+  onMount(load);
 
   let albums = $derived(
     Object.values(
       tracks.reduce(
         (acc, t) => {
-          const key = `${t.artist ?? ""}|||${t.album ?? ""}`;
-          if (!acc[key]) acc[key] = { artist: t.artist, album: t.album, count: 0 };
+          const key = `${t.artistName}|||${t.releaseMbid || t.title}`;
+          if (!acc[key]) {
+            acc[key] = {
+              title: t.title,
+              artist: t.artistName,
+              coverUrl: t.coverUrl,
+              count: 0,
+            };
+          }
           acc[key].count += 1;
           return acc;
         },
-        {} as Record<string, { artist: string | null; album: string | null; count: number }>,
+        {} as Record<string, { title: string; artist: string; coverUrl?: string | null; count: number }>,
       ),
     ),
   );
@@ -42,178 +55,155 @@
     Object.values(
       tracks.reduce(
         (acc, t) => {
-          const key = t.artist ?? "Unknown";
-          if (!acc[key]) acc[key] = { artist: key, count: 0 };
+          const key = t.artistMbid || t.artistName;
+          if (!acc[key]) acc[key] = { name: t.artistName, mbid: t.artistMbid, count: 0 };
           acc[key].count += 1;
           return acc;
         },
-        {} as Record<string, { artist: string; count: number }>,
+        {} as Record<string, { name: string; mbid?: string | null; count: number }>,
       ),
     ),
   );
+
+  async function createPlaylist() {
+    const pl = await api<{ id: string }>("/api/playlists", {
+      method: "POST",
+      body: JSON.stringify({ name: newName || "New playlist" }),
+    });
+    newName = "";
+    await load();
+    onPlaylist(pl.id);
+  }
 </script>
 
 <section data-testid="library-page" class="library">
-  <header class="hero">
-    <h1>Library</h1>
-  </header>
-
+  <h1>Library</h1>
   <div class="tabs" role="tablist">
+    <button type="button" class:active={tab === "playlists"} onclick={() => (tab = "playlists")}
+      >Playlists</button
+    >
     <button type="button" class:active={tab === "songs"} onclick={() => (tab = "songs")}>Songs</button>
     <button type="button" class:active={tab === "albums"} onclick={() => (tab = "albums")}>Albums</button>
-    <button type="button" class:active={tab === "artists"} onclick={() => (tab = "artists")}>Artists</button>
+    <button type="button" class:active={tab === "artists"} onclick={() => (tab = "artists")}
+      >Artists</button
+    >
   </div>
 
-  {#if tab === "songs"}
+  {#if tab === "playlists"}
+    <div class="create">
+      <input type="text" placeholder="New playlist" bind:value={newName} data-testid="new-playlist-name" />
+      <button type="button" class="primary" data-testid="create-playlist" onclick={createPlaylist}
+        >Create</button
+      >
+    </div>
+    <div class="grid">
+      {#each playlists as p}
+        <button type="button" class="pcard" data-testid="playlist-card" onclick={() => onPlaylist(p.id)}>
+          <div class="pcover">{p.name.slice(0, 1)}</div>
+          <div class="title">{p.name}</div>
+          <div class="sub">{p.trackCount} songs</div>
+        </button>
+      {/each}
+    </div>
+  {:else if tab === "songs"}
     <ul class="list">
-      {#each tracks as t}
-        <li class="row">
-          <div class="thumb">{(t.title ?? "?").slice(0, 1)}</div>
-          <div>
-            <div class="title">{t.title ?? "Untitled"}</div>
-            <div class="muted">{t.artist} · {t.album}</div>
-          </div>
-          {#if t.recording_mbid}
-            <button
-              type="button"
-              class="play"
-              data-testid="library-play"
-              onclick={() =>
-                onPlay({
-                  recordingMbid: t.recording_mbid!,
-                  title: t.title ?? "",
-                  artist: t.artist ?? "",
-                })
-              }
-            >
-              Play
-            </button>
-          {/if}
-        </li>
+      {#each tracks as t, i}
+        <SongRow track={t} index={i + 1} onPlay={onPlay} onAdd={onAdd} onArtist={onArtist} />
       {/each}
     </ul>
   {:else if tab === "albums"}
     <div class="grid">
       {#each albums as a}
-        <div class="card">
-          <div class="cover">{(a.album ?? "?").slice(0, 1)}</div>
-          <div class="title">{a.album ?? "Unknown album"}</div>
-          <div class="muted">{a.artist} · {a.count} songs</div>
+        <div class="pcard">
+          <CoverArt url={a.coverUrl} label={a.title} size="lg" availability="owned" />
+          <div class="title">{a.title}</div>
+          <div class="sub">{a.artist} · {a.count}</div>
         </div>
       {/each}
     </div>
   {:else}
-    <div class="grid artists">
+    <div class="grid">
       {#each artists as a}
-        <div class="card center">
-          <div class="avatar">{a.artist.slice(0, 1)}</div>
-          <div class="title">{a.artist}</div>
-          <div class="muted">{a.count} songs</div>
-        </div>
+        <button
+          type="button"
+          class="pcard center"
+          onclick={() => a.mbid && onArtist(a.mbid)}
+          disabled={!a.mbid}
+        >
+          <CoverArt url={null} label={a.name} size="md" round availability="owned" />
+          <div class="title">{a.name}</div>
+          <div class="sub">{a.count} songs</div>
+        </button>
       {/each}
     </div>
   {/if}
 </section>
 
 <style>
-  .hero h1 {
+  h1 {
     margin: 0 0 var(--space-4);
     font-size: var(--fs-xl);
-    font-weight: 600;
-    letter-spacing: -0.03em;
+    font-weight: 700;
   }
-
   .tabs {
     display: flex;
     gap: var(--space-2);
-    margin-bottom: var(--space-5);
+    margin-bottom: var(--space-4);
     flex-wrap: wrap;
   }
-
   .tabs button {
     border-radius: var(--radius);
     border: 1px solid var(--line);
-    background: transparent;
-    padding: 0.4rem 1rem;
     color: var(--muted);
   }
-
   .tabs button.active {
     background: var(--ink);
+    color: #111;
     border-color: var(--ink);
-    color: #fff;
   }
-
+  .create {
+    display: flex;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+  }
+  .create input {
+    background: var(--bg-elevated);
+    border-radius: var(--radius-sm);
+    padding: 0.65rem 0.9rem;
+    max-width: 16rem;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+    gap: var(--space-4);
+  }
+  .pcard {
+    text-align: left;
+    padding: 0;
+  }
+  .pcover {
+    aspect-ratio: 1;
+    border-radius: 8px;
+    background: linear-gradient(145deg, #333, #151515);
+    display: grid;
+    place-items: center;
+    font-size: 2rem;
+    font-weight: 700;
+    margin-bottom: var(--space-2);
+  }
+  .title {
+    font-weight: 500;
+  }
+  .sub {
+    color: var(--muted);
+    font-size: var(--fs-sm);
+  }
+  .center {
+    text-align: center;
+  }
   .list {
     list-style: none;
     margin: 0;
     padding: 0;
-  }
-
-  .row {
-    display: grid;
-    grid-template-columns: 3rem 1fr auto;
-    gap: var(--space-3);
-    align-items: center;
-    padding: var(--space-2) 0;
-    border-bottom: 1px solid var(--line);
-  }
-
-  .thumb,
-  .cover {
-    width: 3rem;
-    height: 3rem;
-    border-radius: var(--radius-sm);
-    background: var(--bg-rail);
-    display: grid;
-    place-items: center;
-    font-weight: 600;
-    color: var(--accent);
-  }
-
-  .cover {
-    width: 100%;
-    aspect-ratio: 1;
-    height: auto;
-    font-size: 2rem;
-    margin-bottom: var(--space-2);
-  }
-
-  .play {
-    border: 0;
-    color: var(--accent);
-    font-weight: 500;
-  }
-
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-    gap: var(--space-4);
-  }
-
-  .card .title {
-    font-weight: 500;
-  }
-
-  .center {
-    text-align: center;
-  }
-
-  .avatar {
-    width: 7rem;
-    height: 7rem;
-    margin: 0 auto var(--space-2);
-    border-radius: 50%;
-    background: linear-gradient(145deg, var(--accent-soft), var(--bg-rail));
-    display: grid;
-    place-items: center;
-    font-size: 2rem;
-    font-weight: 600;
-    color: var(--accent);
-  }
-
-  .muted {
-    color: var(--muted);
-    font-size: var(--fs-sm);
   }
 </style>

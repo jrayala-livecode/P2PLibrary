@@ -1,11 +1,11 @@
 import { mkdirSync, writeFileSync, copyFileSync, rmSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
-import { serveStatic } from "@hono/node-server/serve-static";
 import { loadConfig } from "../src/config.js";
 import { createApp } from "../src/app.js";
 import { FakeMusicBrainz } from "../src/discovery/musicbrainz.js";
 import { FakeSlskdClient } from "../src/download/slskdClient.js";
+import type { ArtworkService } from "../src/discovery/artwork.js";
 import { scanLibrary } from "../src/library/scanner.js";
 
 const root = join(process.cwd(), "data", "e2e");
@@ -19,7 +19,6 @@ for (const d of [library, incoming, staging, quarantine, dataDir]) mkdirSync(d, 
 
 const wav = join(root, "sample.wav");
 writeFileSync(wav, makeSilentWav(2));
-// local owned track
 mkdirSync(join(library, "Local Artist", "Local Album"), { recursive: true });
 copyFileSync(wav, join(library, "Local Artist", "Local Album", "Owned.wav"));
 
@@ -27,6 +26,9 @@ const RELEASE = "00000000-0000-0000-0000-0000000000aa";
 const OWNED = "00000000-0000-0000-0000-000000000001";
 const MISSING = "00000000-0000-0000-0000-000000000002";
 const MISSING_B = "00000000-0000-0000-0000-000000000003";
+const MISSING_PL = "00000000-0000-0000-0000-000000000004";
+const ARTIST = "artist-1";
+const ARTIST_B = "artist-2";
 
 const config = loadConfig({
   HOST: "127.0.0.1",
@@ -41,17 +43,60 @@ const config = loadConfig({
 });
 
 const mb = new FakeMusicBrainz({
-  artists: [{ id: "artist-1", name: "Test Artist", score: 100 }],
+  artists: [
+    {
+      id: ARTIST,
+      name: "Test Artist",
+      score: 100,
+      bio: "Test Artist is a fictional band used for e2e coverage of bios and suggestions.",
+      imageUrl: "https://via.placeholder.com/300.png",
+      suggested: [{ id: ARTIST_B, name: "Suggested Act" }],
+    },
+    { id: ARTIST_B, name: "Suggested Act", score: 90 },
+  ],
   recordings: [
-    { id: OWNED, title: "Owned Track", artist: "Local Artist", lengthSec: 2, score: 100 },
-    { id: MISSING, title: "Missing Track", artist: "Test Artist", lengthSec: 2, score: 100 },
-    { id: MISSING_B, title: "Missing B", artist: "Test Artist", lengthSec: 2, score: 100 },
+    {
+      id: OWNED,
+      title: "Owned Track",
+      artist: "Local Artist",
+      artistMbid: "local-1",
+      lengthSec: 2,
+      score: 100,
+    },
+    {
+      id: MISSING,
+      title: "Missing Track",
+      artist: "Test Artist",
+      artistMbid: ARTIST,
+      lengthSec: 2,
+      score: 100,
+      releaseMbid: RELEASE,
+    },
+    {
+      id: MISSING_B,
+      title: "Missing B",
+      artist: "Test Artist",
+      artistMbid: ARTIST,
+      lengthSec: 2,
+      score: 100,
+      releaseMbid: RELEASE,
+    },
+    {
+      id: MISSING_PL,
+      title: "Grey Song",
+      artist: "Test Artist",
+      artistMbid: ARTIST,
+      lengthSec: 2,
+      score: 100,
+    },
   ],
   releases: {
     [RELEASE]: {
       id: RELEASE,
       title: "Test Album",
       artist: "Test Artist",
+      artistMbid: ARTIST,
+      releaseGroupMbid: RELEASE,
       tracks: [
         { recordingMbid: MISSING, title: "Missing Track", lengthSec: 2, position: 1 },
         { recordingMbid: MISSING_B, title: "Missing B", lengthSec: 2, position: 2 },
@@ -79,10 +124,16 @@ slskd.download = async (username, filename, size) => {
   copyFileSync(wav, join(incoming, destName));
 };
 
+const fakeArt = {
+  coverForRelease: async () => "https://via.placeholder.com/250.png",
+  coverForReleaseGroup: async () => "https://via.placeholder.com/250.png",
+} as unknown as ArtworkService;
+
 const { app, services, mountStatic } = await createApp({
   config,
   mb,
   slskd,
+  art: fakeArt,
   skipWatch: true,
   skipInitialScan: true,
   skipStatic: true,
@@ -104,7 +155,7 @@ services.db
   .run(JSON.stringify(["wav", "flac", "mp3_320", "mp3_256", "mp3_192"]));
 
 app.get("/e2e/ids", (c) =>
-  c.json({ OWNED, MISSING, MISSING_B, RELEASE }),
+  c.json({ OWNED, MISSING, MISSING_B, MISSING_PL, RELEASE, ARTIST, ARTIST_B }),
 );
 
 mountStatic();
