@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { Virtualizer } from "virtua/svelte";
+  import { isBusy } from "../lib/api";
   import type { TrackItem } from "../lib/items";
   import type { MenuItem } from "../lib/menu.svelte";
   import type { PagedSource } from "../lib/pagedSource.svelte";
@@ -8,6 +9,7 @@
   import { focusRow, rowKeyTarget } from "../lib/rowKeys";
   import { pane } from "../lib/scroll.svelte";
   import { watchStartMargin } from "../lib/startMargin";
+  import LoadError from "./LoadError.svelte";
   import SkeletonRow from "./SkeletonRow.svelte";
   import TrackRow from "./TrackRow.svelte";
 
@@ -78,7 +80,11 @@
 >
   {#if total == null}
     {#if source.error}
-      <div class="note" role="row"><span role="gridcell">Could not load: {source.error}</span></div>
+      <div role="row">
+        <div role="gridcell">
+          <LoadError busy={isBusy(source.error)} what="songs" inline onRetry={() => source.retry()} />
+        </div>
+      </div>
     {:else}
       {#each { length: 8 } as _}<SkeletonRow />{/each}
     {/if}

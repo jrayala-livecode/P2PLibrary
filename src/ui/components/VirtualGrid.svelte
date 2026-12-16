@@ -1,9 +1,11 @@
 <script lang="ts" generics="T">
   import type { Snippet } from "svelte";
   import { Virtualizer } from "virtua/svelte";
+  import { isBusy } from "../lib/api";
   import type { PagedSource } from "../lib/pagedSource.svelte";
   import { pane } from "../lib/scroll.svelte";
   import { watchStartMargin } from "../lib/startMargin";
+  import LoadError from "./LoadError.svelte";
 
   const GAP = 24;
   /** Room under the artwork for a two-line title and one line of detail. */
@@ -60,7 +62,11 @@
   style:--cols={cols}
   style:--gap="{GAP}px"
 >
-  {#if total == null}
+  {#if total == null && source.error}
+    <div role="listitem">
+      <LoadError busy={isBusy(source.error)} what="results" inline onRetry={() => source.retry()} />
+    </div>
+  {:else if total == null}
     <div class="row">
       {#each { length: cols * 2 } as _}
         <div class="ghost" aria-hidden="true"><span class="skeleton art" class:round></span></div>

@@ -1,3 +1,4 @@
+import { isNotFound, isUnavailable } from "./mbErrors.js";
 import type { MbTransport } from "./mbTransport.js";
 import type { ArtistDetails } from "./musicbrainz.js";
 import { mbYear, recordingHit } from "./mbSearch.js";
@@ -11,11 +12,19 @@ function fallbackBio(artistJson: any): Bio | null {
     : null;
 }
 
-/** Wikipedia summary through the artist's Wikidata link; also caches its image name. */
-async function wikiBio(t: MbTransport, artistJson: any): Promise<Bio | null> {
+/**
+ * Wikipedia summary through the artist's Wikidata link; also caches its image name.
+ * `settled` is false when a lookup failed, so the caller does not remember "nothing".
+ */
+async function wikiBio(t: MbTransport, artistJson: any): Promise<{ bio: Bio | null; settled: boolean }> {
+  const cacheKey = `artist-bio:${artistJson.id}`;
+  const cached = t.cacheGet<{ bio: Bio | null }>(cacheKey);
+  if (cached) return { bio: cached.bio, settled: true };
+
   const wiki = (artistJson.relations ?? []).find((r: any) => r.type === "wikidata");
   const resource = wiki?.url?.resource;
-  if (!resource) return fallbackBio(artistJson);
+  let bio = fallbackBio(artistJson);
+  if (!resource) return { bio, settled: true };
   try {
     const id = String(resource).split("/").pop()!;
     const data = await t.fetchJson(`https://www.wikidata.org/wiki/Special:EntityData/${id}.json`);
@@ -27,19 +36,26 @@ async function wikiBio(t: MbTransport, artistJson: any): Promise<Bio | null> {
       const summary = await t.fetchJson(
         `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(page)}`,
       );
-      if (summary?.extract) return { text: summary.extract, source: "wikipedia" };
+      if (summary?.extract) bio = { text: summary.extract, source: "wikipedia" };
     }
-  } catch {
-    /* fall through to the MusicBrainz disambiguation */
+  } catch (err) {
+    // A missing page is an answer; a busy server is not.
+    if (!isNotFound(err)) return { bio, settled: false };
   }
-  return fallbackBio(artistJson);
+  t.cacheSet(cacheKey, { bio }, WEEK_MS);
+  return { bio, settled: true };
 }
 
 export function cachedArtistImage(t: MbTransport, artistId: string): string | null {
   return t.cacheGet<{ url?: string | null }>(`artist-image:${artistId}`)?.url ?? null;
 }
 
-function artistImage(t: MbTransport, artistJson: any, artistId: string): string | null {
+function artistImage(
+  t: MbTransport,
+  artistJson: any,
+  artistId: string,
+  remember: boolean,
+): string | null {
   const cached = t.cacheGet<{ url?: string | null }>(`artist-image:${artistId}`);
   if (cached && "url" in cached) return cached.url ?? null;
 
@@ -52,10 +68,11 @@ function artistImage(t: MbTransport, artistJson: any, artistId: string): string 
     const rel = (artistJson.relations ?? []).find((r: any) => r.type === "image" && r.url?.resource);
     url = rel?.url?.resource ?? null;
   }
-  t.cacheSet(`artist-image:${artistId}`, { url }, url ? WEEK_MS : 864e5);
+  if (url || remember) t.cacheSet(`artist-image:${artistId}`, { url }, url ? WEEK_MS : 864e5);
   return url;
 }
 
+/** `null` when MusicBrainz could not be asked. */
 async function topRecordings(t: MbTransport, mbid: string, artistName: string) {
   try {
     const json = await t.getJson(
@@ -80,7 +97,8 @@ async function topRecordings(t: MbTransport, mbid: string, artistName: string) {
       if (out.length >= 20) break;
     }
     return out;
-  } catch {
+  } catch (err) {
+    if (isUnavailable(err)) return null;
     return [];
   }
 }
@@ -90,8 +108,9 @@ export async function loadArtist(t: MbTransport, mbid: string): Promise<ArtistDe
     `artist/${mbid}?inc=release-groups+artist-rels+url-rels&fmt=json`,
     `artist:full:${mbid}`,
   );
-  const bio = await wikiBio(t, json);
-  const imageUrl = artistImage(t, json, mbid);
+  const { bio, settled } = await wikiBio(t, json);
+  const imageUrl = artistImage(t, json, mbid, settled);
+  const top = await topRecordings(t, mbid, json.name);
 
   const suggested: ArtistDetails["suggestedArtists"] = [];
   const seen = new Set<string>([mbid]);
@@ -118,7 +137,8 @@ export async function loadArtist(t: MbTransport, mbid: string): Promise<ArtistDe
     imageUrl,
     bio,
     releaseGroups,
-    topRecordings: await topRecordings(t, mbid, json.name),
+    topRecordings: top ?? [],
+    topRecordingsUnavailable: top == null,
     suggestedArtists: suggested,
   };
 }

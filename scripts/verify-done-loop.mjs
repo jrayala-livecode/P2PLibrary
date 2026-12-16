@@ -19,8 +19,9 @@ const requiredE2e = [
   "mobile",
   "visual",
   "a11y",
+  "mb-outage",
 ];
-const requiredUnit = ["dedup", "routes", "pageLoader", "queueLogic"];
+const requiredUnit = ["dedup", "routes", "pageLoader", "queueLogic", "retry", "mbTransport"];
 
 const missing = [
   ...requiredE2e.map((name) => join("tests/e2e", `${name}.spec.ts`)),

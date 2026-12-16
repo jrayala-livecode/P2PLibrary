@@ -1,5 +1,6 @@
 import type { Db } from "../db/client.js";
-import { MbTransport } from "./mbTransport.js";
+import { MbNotFoundError, isNotFound } from "./mbErrors.js";
+import { MbTransport, type MbTransportOptions } from "./mbTransport.js";
 import { cachedArtistImage, loadArtist } from "./mbArtist.js";
 import { mbYear, searchArtists, searchRecordings, searchReleaseGroups } from "./mbSearch.js";
 import type {
@@ -16,8 +17,13 @@ const RELEASE_INC = "inc=recordings+artist-credits+release-groups&fmt=json";
 export class HttpMusicBrainz implements MusicBrainzClient {
   private readonly t: MbTransport;
 
-  constructor(db: Db, userAgent: string, fetchFn: typeof fetch = fetch) {
-    this.t = new MbTransport(db, userAgent, fetchFn);
+  constructor(
+    db: Db,
+    userAgent: string,
+    fetchFn: typeof fetch = fetch,
+    opts: MbTransportOptions = {},
+  ) {
+    this.t = new MbTransport(db, userAgent, fetchFn, opts);
   }
 
   searchRecordings(query: string, opts?: MbPageOpts) {
@@ -48,7 +54,7 @@ export class HttpMusicBrainz implements MusicBrainzClient {
     );
     const releases: any[] = rg.releases ?? [];
     const pick = releases.find((r) => r.status === "Official") ?? releases[0];
-    if (!pick?.id) throw new Error("no releases in group");
+    if (!pick?.id) throw new MbNotFoundError("no releases in group");
     return this.t.getJson(`release/${pick.id}?${RELEASE_INC}`, `release:${pick.id}`);
   }
 
@@ -60,7 +66,8 @@ export class HttpMusicBrainz implements MusicBrainzClient {
       try {
         json = await this.t.getJson(`release/${mbid}?${RELEASE_INC}`, `release:${mbid}`);
       } catch (err) {
-        if (kind === "release") throw err;
+        // Only "no such release" means the id may be a release group; a busy server does not.
+        if (kind === "release" || !isNotFound(err)) throw err;
         json = await this.releaseOfGroup(mbid);
       }
     }
@@ -87,6 +94,7 @@ export class HttpMusicBrainz implements MusicBrainzClient {
     };
   }
 
+  /** `null` when MusicBrainz has no such recording; throws when it cannot be asked. */
   async getRecording(mbid: string): Promise<MbRecording | null> {
     try {
       const json = await this.t.getJson(
@@ -102,8 +110,9 @@ export class HttpMusicBrainz implements MusicBrainzClient {
         releaseId: json.releases?.[0]?.id,
         releaseTitle: json.releases?.[0]?.title,
       };
-    } catch {
-      return null;
+    } catch (err) {
+      if (isNotFound(err)) return null;
+      throw err;
     }
   }
 }

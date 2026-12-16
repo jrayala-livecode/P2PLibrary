@@ -8,6 +8,7 @@ import type {
   MbReleaseTrack,
   MusicBrainzClient,
 } from "./musicbrainz.js";
+import { MbNotFoundError, MbUnavailableError } from "./mbErrors.js";
 
 export type FakeMbData = {
   artists?: Array<{
@@ -49,13 +50,27 @@ function page<T>(all: T[], opts: MbPageOpts = {}): MbPage<T> {
 
 /** In-memory MusicBrainz used by tests and the e2e server. */
 export class FakeMusicBrainz implements MusicBrainzClient {
+  private outage = 0;
+
   constructor(private readonly data: FakeMbData = {}) {}
+
+  /** Makes the next `calls` requests fail the way a busy MusicBrainz does. */
+  failNext(calls: number) {
+    this.outage = calls;
+  }
+
+  private gate() {
+    if (this.outage <= 0) return;
+    this.outage -= 1;
+    throw new MbUnavailableError("musicbrainz.org 503", 1);
+  }
 
   private releases() {
     return Object.values(this.data.releases ?? {});
   }
 
   async searchRecordings(query: string, opts?: MbPageOpts) {
+    this.gate();
     const q = query.toLowerCase();
     const hits = (this.data.recordings ?? [])
       .filter((r) => r.title.toLowerCase().includes(q) || r.artist.toLowerCase().includes(q))
@@ -73,6 +88,7 @@ export class FakeMusicBrainz implements MusicBrainzClient {
   }
 
   async searchArtists(query: string, opts?: MbPageOpts) {
+    this.gate();
     const q = query.toLowerCase();
     const hits = (this.data.artists ?? [])
       .filter((a) => a.name.toLowerCase().includes(q))
@@ -81,6 +97,7 @@ export class FakeMusicBrainz implements MusicBrainzClient {
   }
 
   async searchReleaseGroups(query: string, opts?: MbPageOpts) {
+    this.gate();
     const q = query.toLowerCase();
     const hits = this.releases()
       .filter((r) => r.title.toLowerCase().includes(q) || r.artist.toLowerCase().includes(q))
@@ -97,6 +114,7 @@ export class FakeMusicBrainz implements MusicBrainzClient {
   }
 
   async getArtist(mbid: string): Promise<ArtistDetails> {
+    this.gate();
     const artist = (this.data.artists ?? []).find((a) => a.id === mbid);
     return {
       id: mbid,
@@ -131,9 +149,10 @@ export class FakeMusicBrainz implements MusicBrainzClient {
   }
 
   async getRelease(mbid: string, _kind?: MbReleaseKind): Promise<MbRelease> {
+    this.gate();
     const release =
       this.data.releases?.[mbid] ?? this.releases().find((r) => r.releaseGroupMbid === mbid);
-    if (!release) throw new Error("release not found");
+    if (!release) throw new MbNotFoundError("release not found");
     return {
       id: release.id,
       title: release.title,
@@ -146,6 +165,7 @@ export class FakeMusicBrainz implements MusicBrainzClient {
   }
 
   async getRecording(mbid: string): Promise<MbRecording | null> {
+    this.gate();
     const rec = (this.data.recordings ?? []).find((r) => r.id === mbid);
     if (!rec) return null;
     return {

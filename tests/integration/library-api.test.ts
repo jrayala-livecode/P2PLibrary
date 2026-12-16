@@ -174,3 +174,54 @@ describe("paged library and search API", () => {
     expect(songs.items.map((x: any) => x.availability)).toEqual(["queued", "queued", "queued", "missing"]);
   });
 });
+
+describe("when MusicBrainz is unavailable", () => {
+  let t: TestApp;
+
+  beforeEach(async () => {
+    t = await createTestApp(mbData);
+  });
+
+  afterEach(() => t.close());
+
+  it("answers 503 with Retry-After instead of a bare 500", async () => {
+    for (const path of [
+      "/api/search/songs?q=pager",
+      "/api/search/albums?q=pager",
+      "/api/search/artists?q=pager",
+      "/api/artists/art-pager",
+      "/api/releases/rel-pager",
+    ]) {
+      t.mb.failNext(1);
+      const res = await t.app.request(path);
+      expect(res.status, path).toBe(503);
+      expect(res.headers.get("retry-after"), path).toBe("1");
+      expect(await res.json(), path).toEqual({ error: "musicbrainz_unavailable" });
+      expect((await t.app.request(path)).status, path).toBe(200);
+    }
+  });
+
+  it("answers 404 for a release MusicBrainz does not have", async () => {
+    const res = await t.app.request("/api/releases/nope");
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({ error: "not_found" });
+  });
+
+  it("does not queue a download it could not look up", async () => {
+    const jobs = () => (t.db.prepare("SELECT COUNT(*) AS c FROM jobs").get() as { c: number }).c;
+    for (const path of ["/api/play", "/api/download"]) {
+      t.mb.failNext(1);
+      const res = await t.send("POST", path, { recordingMbid: "mb-005" });
+      expect(res.status, path).toBe(503);
+      expect(jobs(), path).toBe(0);
+    }
+    t.mb.failNext(1);
+    const album = await t.send("POST", "/api/download/release", { releaseMbid: "rel-pager" });
+    expect(album.status).toBe(503);
+    expect(jobs()).toBe(0);
+
+    const ok = await t.send("POST", "/api/download", { recordingMbid: "mb-005" });
+    expect(ok.status).toBe(200);
+    expect(jobs()).toBe(1);
+  });
+});

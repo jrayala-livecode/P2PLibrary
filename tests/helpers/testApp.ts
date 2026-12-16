@@ -29,9 +29,10 @@ export async function createTestApp(mbData: FakeMbData = {}) {
     SLSKD_URL: "http://127.0.0.1:9",
     SLSKD_API_KEY: "x",
   });
+  const mb = new FakeMusicBrainz(mbData);
   const created = await createApp({
     config,
-    mb: new FakeMusicBrainz(mbData),
+    mb,
     slskd: new FakeSlskdClient([], "none.wav"),
     art: fakeArt,
     skipWorker: true,
@@ -44,6 +45,7 @@ export async function createTestApp(mbData: FakeMbData = {}) {
   return {
     app: created.app,
     db: created.services.db,
+    mb,
     get: async <T = any>(path: string) => (await created.app.request(path)).json() as Promise<T>,
     send: (method: string, path: string, body?: unknown) =>
       created.app.request(path, {

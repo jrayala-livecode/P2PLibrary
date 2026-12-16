@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { cached } from "../lib/cache.svelte";
+  import { isBusy } from "../lib/api";
+  import { cached, invalidate } from "../lib/cache.svelte";
   import type { AlbumItem, ArtistItem, TrackItem } from "../lib/items";
   import { playback } from "../lib/playback.svelte";
   import AlbumCard from "../components/AlbumCard.svelte";
   import Art from "../components/Art.svelte";
   import ArtistCard from "../components/ArtistCard.svelte";
   import Icon from "../components/Icon.svelte";
+  import LoadError from "../components/LoadError.svelte";
   import Shelf from "../components/Shelf.svelte";
   import SkeletonRow from "../components/SkeletonRow.svelte";
   import TrackList from "../components/TrackList.svelte";
@@ -16,6 +18,7 @@
     imageUrl: string | null;
     bio: { text: string; source: string } | null;
     topTracks: TrackItem[];
+    topTracksUnavailable?: boolean;
     albums: AlbumItem[];
     suggestedArtists: ArtistItem[];
   };
@@ -25,20 +28,30 @@
   let { id }: { id: string } = $props();
 
   let artist = $state<Artist | null>(null);
-  let failed = $state(false);
+  let failed = $state<{ busy: boolean } | null>(null);
+  let attempt = $state(0);
   let allSongs = $state(false);
   let fullBio = $state(false);
 
+  const url = $derived(`/api/artists/${encodeURIComponent(id)}`);
+
+  /** Drops the cached answer first, so a page that loaded without its songs is fetched again. */
+  function retry() {
+    invalidate(url);
+    attempt += 1;
+  }
+
   $effect(() => {
+    attempt;
     artist = null;
-    failed = false;
+    failed = null;
     let stale = false;
-    cached<Artist>(`/api/artists/${encodeURIComponent(id)}`).then(
+    cached<Artist>(url).then(
       (data) => {
         if (!stale) artist = data;
       },
-      () => {
-        if (!stale) failed = true;
+      (err) => {
+        if (!stale) failed = { busy: isBusy(err) };
       },
     );
     return () => (stale = true);
@@ -53,7 +66,7 @@
 
 <section data-testid="artist-page">
   {#if failed}
-    <div class="empty-state"><h2>Could not load this artist</h2><p>MusicBrainz did not answer.</p></div>
+    <LoadError busy={failed.busy} what="this artist" onRetry={retry} />
   {:else if !artist}
     <div class="hero"><div class="skeleton name"></div></div>
     {#each { length: TOP_ROWS } as _}<SkeletonRow />{/each}
@@ -106,6 +119,13 @@
           label="Songs by {artist.name}"
           showAlbum
         />
+      </section>
+    {/if}
+
+    {#if artist.topTracksUnavailable}
+      <section class="block" data-testid="artist-songs-error">
+        <header><h2>Songs</h2></header>
+        <LoadError what="songs" inline onRetry={retry} />
       </section>
     {/if}
 

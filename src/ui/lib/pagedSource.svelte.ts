@@ -39,6 +39,10 @@ export class PagedSource<T> {
     return this.#loader.window(start, count);
   }
 
+  retry() {
+    this.#loader.retry();
+  }
+
   /** Refetch in place after a mutation, without collapsing the list to placeholders. */
   reload() {
     this.#loader.reload();

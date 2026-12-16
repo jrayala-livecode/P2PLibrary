@@ -79,6 +79,15 @@ export class PageLoader<T> {
     this.pump();
   }
 
+  /** Asks again for the pages that failed, without waiting out `retryAfterMs`. */
+  retry() {
+    const pages = this.failedAt.size ? [...this.failedAt.keys()] : [0];
+    this.failedAt.clear();
+    this.error = null;
+    this.onChange();
+    for (const page of pages) this.request(page);
+  }
+
   private request(page: number) {
     if ((this.pages.has(page) && !this.stale.has(page)) || this.inFlight.has(page)) return;
     const failed = this.failedAt.get(page);

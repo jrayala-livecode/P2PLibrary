@@ -21,6 +21,10 @@ export const getIds = (request: APIRequestContext): Promise<Ids> =>
 /** Back to the seeded library: no playlists, no history, no downloads. */
 export const resetServer = (request: APIRequestContext) => request.post("/e2e/reset");
 
+/** Starts (`true`) or ends (`false`) a MusicBrainz outage on the test server. */
+export const mbOutage = (request: APIRequestContext, on: boolean) =>
+  request.post("/e2e/mb-fail", { data: { calls: on ? 1000 : 0 } });
+
 export const pane = (page: Page) => page.getByTestId("scroll-pane");
 export const scrollTop = (page: Page) => pane(page).evaluate((el) => el.scrollTop);
 export const scrollPaneTo = (page: Page, top: number) =>

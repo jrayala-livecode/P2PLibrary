@@ -1,4 +1,4 @@
-import { api } from "./api";
+import { api, BUSY_TEXT, isBusy } from "./api";
 import { downloads } from "./downloads.svelte";
 import type { TrackItem } from "./items";
 import type { MenuItem } from "./menu.svelte";
@@ -15,8 +15,8 @@ export async function downloadTrack(track: TrackItem) {
     });
     downloads.poke();
     toast(`Downloading "${track.title}"`);
-  } catch {
-    toast(`Could not queue "${track.title}"`, "error");
+  } catch (err) {
+    toast(isBusy(err) ? BUSY_TEXT : `Could not queue "${track.title}"`, "error");
   }
 }
 
@@ -28,8 +28,8 @@ export async function downloadRelease(releaseMbid: string, kind?: "release" | "r
     });
     downloads.poke();
     toast(res.queued ? `Queued ${res.queued} tracks` : "Nothing left to download");
-  } catch {
-    toast("Could not queue the album", "error");
+  } catch (err) {
+    toast(isBusy(err) ? BUSY_TEXT : "Could not queue the album", "error");
   }
 }
 

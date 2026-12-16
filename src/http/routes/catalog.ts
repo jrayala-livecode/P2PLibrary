@@ -49,6 +49,7 @@ export function registerCatalogRoutes(app: Hono, s: AppServices) {
       imageUrl: artist.imageUrl,
       bio: artist.bio,
       topTracks,
+      topTracksUnavailable: artist.topRecordingsUnavailable === true,
       albums,
       suggestedArtists: artist.suggestedArtists.map((a) => ({
         artistMbid: a.id,

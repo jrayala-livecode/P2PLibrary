@@ -1,69 +1,123 @@
 import type { Db } from "../db/client.js";
+import { DAY_MS, MbCache } from "./mbCache.js";
+import { MbNotFoundError, MbUnavailableError, isUnavailable } from "./mbErrors.js";
+import { isRetryableStatus, parseRetryAfter, retryDelayMs } from "./retry.js";
 
-type CacheRow = { payload: string; expires_at: number };
+const MB_HOST = "musicbrainz.org";
+const MB_INTERVAL_MS = 1100;
+const OTHER_INTERVAL_MS = 100;
 
-const MIN_INTERVAL_MS = 1100;
-const DAY_MS = 864e5;
+export type MbTransportOptions = {
+  /** Total tries per request, the first one included. */
+  maxAttempts?: number;
+  timeoutMs?: number;
+  minIntervalMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+};
 
-/** Rate-limited, cached JSON access to MusicBrainz and its sister services. */
+type Lane = { queue: Promise<void>; lastCall: number };
+
+/** Rate-limited, retrying, cached JSON access to MusicBrainz and its sister services. */
 export class MbTransport {
-  private queue: Promise<void> = Promise.resolve();
-  private lastCall = 0;
+  private readonly cache: MbCache;
+  private readonly lanes = new Map<string, Lane>();
+  private readonly inFlight = new Map<string, Promise<unknown>>();
+  private readonly maxAttempts: number;
+  private readonly timeoutMs: number;
+  private readonly mbIntervalMs: number;
+  private readonly sleep: (ms: number) => Promise<void>;
+  private readonly now: () => number;
 
   constructor(
-    private readonly db: Db,
+    db: Db,
     readonly userAgent: string,
     private readonly fetchFn: typeof fetch = fetch,
-  ) {}
+    opts: MbTransportOptions = {},
+  ) {
+    this.maxAttempts = opts.maxAttempts ?? 5;
+    this.timeoutMs = opts.timeoutMs ?? 8000;
+    this.mbIntervalMs = opts.minIntervalMs ?? MB_INTERVAL_MS;
+    this.sleep = opts.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+    this.now = opts.now ?? Date.now;
+    this.cache = new MbCache(db, this.now);
+  }
 
-  /** Serialises callers so concurrent requests cannot share one slot. */
-  private throttle(): Promise<void> {
-    const turn = this.queue.then(async () => {
-      const wait = MIN_INTERVAL_MS - (Date.now() - this.lastCall);
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      this.lastCall = Date.now();
+  /** One queue per host, so a slow MusicBrainz does not hold up Wikipedia and the reverse. */
+  private throttle(host: string): Promise<void> {
+    const lane = this.lanes.get(host) ?? { queue: Promise.resolve(), lastCall: 0 };
+    this.lanes.set(host, lane);
+    const interval = host === MB_HOST ? this.mbIntervalMs : OTHER_INTERVAL_MS;
+    const turn = lane.queue.then(async () => {
+      const wait = interval - (this.now() - lane.lastCall);
+      if (wait > 0) await this.sleep(wait);
+      lane.lastCall = this.now();
     });
-    this.queue = turn.catch(() => {});
+    lane.queue = turn.catch(() => {});
     return turn;
   }
 
   cacheGet<T = unknown>(key: string): T | null {
-    const row = this.db
-      .prepare("SELECT payload, expires_at FROM mb_cache WHERE cache_key = ?")
-      .get(key) as CacheRow | undefined;
-    if (!row || row.expires_at < Date.now()) return null;
-    return JSON.parse(row.payload) as T;
+    return this.cache.get<T>(key);
   }
 
   cacheSet(key: string, payload: unknown, ttlMs = DAY_MS) {
-    this.db
-      .prepare(
-        `INSERT INTO mb_cache (cache_key, payload, expires_at) VALUES (?, ?, ?)
-         ON CONFLICT(cache_key) DO UPDATE SET payload = excluded.payload, expires_at = excluded.expires_at`,
-      )
-      .run(key, JSON.stringify(payload), Date.now() + ttlMs);
+    this.cache.set(key, payload, ttlMs);
   }
 
-  /** MusicBrainz web service call, cached by `cacheKey`. */
-  async getJson(path: string, cacheKey: string, ttlMs = DAY_MS): Promise<any> {
-    const cached = this.cacheGet(cacheKey);
-    if (cached) return cached;
-    const json = await this.fetchJson(`https://musicbrainz.org/ws/2/${path}`);
-    if (json == null) throw new Error("MusicBrainz request failed");
-    this.cacheSet(cacheKey, json, ttlMs);
-    return json;
+  /**
+   * MusicBrainz web service call, cached by `cacheKey`. When MusicBrainz cannot be reached,
+   * an expired cache entry is better than an error, so that is served instead.
+   */
+  getJson(path: string, cacheKey: string, ttlMs = DAY_MS): Promise<any> {
+    const fresh = this.cache.get(cacheKey);
+    if (fresh) return Promise.resolve(fresh);
+    const running = this.inFlight.get(cacheKey);
+    if (running) return running;
+
+    const request = this.fetchJson(`https://${MB_HOST}/ws/2/${path}`)
+      .then((json) => {
+        this.cache.set(cacheKey, json, ttlMs);
+        return json;
+      })
+      .catch((err) => {
+        const stale = isUnavailable(err) ? this.cache.get(cacheKey, { allowStale: true }) : null;
+        if (stale) return stale;
+        throw err;
+      })
+      .finally(() => this.inFlight.delete(cacheKey));
+    this.inFlight.set(cacheKey, request);
+    return request;
   }
 
-  /** Uncached, rate-limited GET; null on a non-2xx answer. */
-  async fetchJson(url: string): Promise<any | null> {
-    await this.throttle();
-    const res = await this.fetchFn(url, {
-      headers: { "User-Agent": this.userAgent, Accept: "application/json" },
-    });
-    if (!res.ok) {
-      if (url.includes("musicbrainz.org")) throw new Error(`MusicBrainz ${res.status}`);
-      return null;
+  /**
+   * Uncached GET with retries. Throws `MbNotFoundError` when the entity does not exist and
+   * `MbUnavailableError` when the host stays busy, times out or cannot be reached.
+   */
+  async fetchJson(url: string): Promise<any> {
+    const host = new URL(url).host;
+    let last = new MbUnavailableError(`${host} unavailable`);
+    for (let attempt = 1; attempt <= this.maxAttempts; attempt++) {
+      await this.throttle(host);
+      let retryAfter: number | null = null;
+      try {
+        const res = await this.fetchFn(url, {
+          headers: { "User-Agent": this.userAgent, Accept: "application/json" },
+          signal: AbortSignal.timeout(this.timeoutMs),
+        });
+        if (res.ok) return await res.json();
+        if (!isRetryableStatus(res.status)) throw new MbNotFoundError(`${host} ${res.status}`);
+        retryAfter = parseRetryAfter(res.headers.get("retry-after"), this.now());
+        last = new MbUnavailableError(`${host} ${res.status}`, retryAfter ?? undefined);
+      } catch (err) {
+        if (err instanceof MbNotFoundError) throw err;
+        // Network failure, timeout or a body that is not JSON.
+        last = new MbUnavailableError(`${host}: ${err instanceof Error ? err.message : err}`);
+      }
+      const wait = retryDelayMs(attempt, retryAfter);
+      if (wait == null || attempt === this.maxAttempts) break;
+      await this.sleep(wait);
     }
-    return res.json();
+    throw last;
   }
 }

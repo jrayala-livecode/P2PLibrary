@@ -1,14 +1,16 @@
 <script lang="ts">
+  import { isBusy } from "../lib/api";
   import { cached } from "../lib/cache.svelte";
   import type { AlbumItem, ArtistItem, TrackItem } from "../lib/items";
   import type { Page } from "../lib/pageLoader";
   import { clearSearches, recentSearches, rememberSearch } from "../lib/recentSearches";
-  import { formatRoute, type SearchKind } from "../lib/routes";
+  import { formatRoute, SEARCH_KINDS, type SearchKind } from "../lib/routes";
   import { artistHref } from "../lib/albumActions";
   import AlbumCard from "../components/AlbumCard.svelte";
   import Art from "../components/Art.svelte";
   import ArtistCard from "../components/ArtistCard.svelte";
   import Icon from "../components/Icon.svelte";
+  import LoadError from "../components/LoadError.svelte";
   import Shelf from "../components/Shelf.svelte";
   import SkeletonRow from "../components/SkeletonRow.svelte";
   import TrackList from "../components/TrackList.svelte";
@@ -20,13 +22,16 @@
   let songs = $state<Page<TrackItem> | null>(null);
   let albums = $state<Page<AlbumItem> | null>(null);
   let artists = $state<Page<ArtistItem> | null>(null);
-  let failed = $state(false);
+  /** Sections that failed, with whether MusicBrainz being busy was the reason. */
+  let errors = $state<Partial<Record<SearchKind, { busy: boolean }>>>({});
+  let attempt = $state(0);
   let recent = $state(recentSearches());
 
   $effect(() => {
     const term = q.trim();
+    attempt;
     songs = albums = artists = null;
-    failed = false;
+    errors = {};
     if (!term) return;
     let stale = false;
     const load = <T,>(kind: SearchKind, limit: number, set: (page: Page<T>) => void) =>
@@ -34,8 +39,8 @@
         (page) => {
           if (!stale) set(page);
         },
-        () => {
-          if (!stale) failed = true;
+        (err) => {
+          if (!stale) errors[kind] = { busy: isBusy(err) };
         },
       );
     void load<ArtistItem>("artists", 12, (p) => (artists = p));
@@ -47,6 +52,10 @@
     return () => (stale = true);
   });
 
+  const retry = () => (attempt += 1);
+  const failedKinds = $derived(Object.keys(errors) as SearchKind[]);
+  const allFailed = $derived(failedKinds.length === SEARCH_KINDS.length);
+  const anyBusy = $derived(failedKinds.some((kind) => errors[kind]?.busy));
   const all = (kind: SearchKind) => formatRoute({ name: "search", kind, q: q.trim() });
   const top = $derived(artists?.items[0] ?? null);
   const nothing = $derived(
@@ -79,8 +88,8 @@
         {/each}
       </div>
     {/if}
-  {:else if failed}
-    <div class="empty-state"><h2>Search failed</h2><p>MusicBrainz did not answer. Try again.</p></div>
+  {:else if allFailed}
+    <LoadError busy={anyBusy} what="search results" onRetry={retry} />
   {:else if nothing}
     <div class="empty-state" data-testid="no-results">
       <h2>No results for "{q.trim()}"</h2>
@@ -107,7 +116,9 @@
           <a class="btn btn-ghost" href={all("songs")} data-testid="show-all-songs">Show all</a>
         {/if}
       </header>
-      {#if !songs}
+      {#if errors.songs}
+        <LoadError busy={errors.songs.busy} what="songs" inline onRetry={retry} />
+      {:else if !songs}
         {#each { length: SONG_ROWS } as _}<SkeletonRow />{/each}
       {:else if songs.items.length}
         <TrackList tracks={songs.items} limit={SONG_ROWS} label="Songs" showAlbum />
@@ -115,6 +126,13 @@
         <p class="muted">No songs found.</p>
       {/if}
     </section>
+
+    {#each (["albums", "artists"] as const).filter((kind) => errors[kind]) as kind (kind)}
+      <section class="block" data-testid="search-{kind}-error">
+        <header><h2>{kind === "albums" ? "Albums" : "Artists"}</h2></header>
+        <LoadError busy={errors[kind]!.busy} what={kind} inline onRetry={retry} />
+      </section>
+    {/each}
 
     {#if albums?.items.length}
       <Shelf

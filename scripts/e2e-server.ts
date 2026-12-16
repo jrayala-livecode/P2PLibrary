@@ -52,9 +52,11 @@ const art = {
   coverForReleaseGroup: async (mbid: string) => `/e2e/art/${mbid}.svg`,
 } as unknown as ArtworkService;
 
+const mb = new FakeMusicBrainz(buildCatalog());
+
 const { app, services, mountStatic } = await createApp({
   config,
-  mb: new FakeMusicBrainz(buildCatalog()),
+  mb,
   slskd,
   art,
   skipWatch: true,
@@ -78,6 +80,13 @@ app.get("/e2e/art/:name", (c) => {
 });
 app.post("/e2e/reset", (c) => {
   resetState(services.db, library, incoming);
+  mb.failNext(0);
+  return c.json({ ok: true });
+});
+/** Makes the next `calls` MusicBrainz lookups answer "busy"; 0 ends the outage. */
+app.post("/e2e/mb-fail", async (c) => {
+  const { calls } = await c.req.json<{ calls: number }>();
+  mb.failNext(calls);
   return c.json({ ok: true });
 });
 

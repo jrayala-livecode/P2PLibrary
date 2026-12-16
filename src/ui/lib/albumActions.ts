@@ -1,4 +1,4 @@
-import { api } from "./api";
+import { api, BUSY_TEXT, isBusy } from "./api";
 import { cached } from "./cache.svelte";
 import type { AlbumDetail, AlbumItem, ArtistItem, TrackItem } from "./items";
 import type { Page } from "./pageLoader";
@@ -26,8 +26,8 @@ export async function playAlbum(album: AlbumItem) {
     const source = album.kind === "release-group" ? "release-group" : "library";
     const detail = await cached<AlbumDetail>(albumDetailUrl(album.key, source));
     playback.playTracks(detail.tracks);
-  } catch {
-    toast(`Could not load "${album.title}"`, "error");
+  } catch (err) {
+    toast(isBusy(err) ? BUSY_TEXT : `Could not load "${album.title}"`, "error");
   }
 }
 

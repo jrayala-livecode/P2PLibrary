@@ -9,9 +9,11 @@ import { registerPlaylistRoutes } from "./routes/playlists.js";
 import { registerReviewRoutes } from "./routes/review.js";
 import { registerSearchRoutes } from "./routes/search.js";
 import { registerSystemRoutes } from "./routes/system.js";
+import { registerUpstreamErrors } from "./upstreamErrors.js";
 
 /** The one place where route modules are attached to the app. */
 export function registerRoutes(app: Hono, s: AppServices) {
+  registerUpstreamErrors(app);
   registerSystemRoutes(app, s);
   registerArtRoutes(app, s);
   registerSearchRoutes(app, s);

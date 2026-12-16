@@ -1,4 +1,4 @@
-import { api } from "./api";
+import { api, BUSY_TEXT, isBusy } from "./api";
 import { downloads } from "./downloads.svelte";
 import type { TrackItem } from "./items";
 import { announceTrack, installMediaHandlers } from "./mediaSession";
@@ -81,9 +81,11 @@ async function load() {
     if (err instanceof Superseded || mine !== token) return;
     status = "failed";
     error = err instanceof Error ? err.message : "Playback failed";
-    toast(`Could not play "${track.title}"`, "error");
+    // A busy MusicBrainz would fail the next missing songs too, so the queue waits here.
+    const busy = isBusy(err);
+    toast(busy ? BUSY_TEXT : `Could not play "${track.title}"`, "error");
     failsInARow += 1;
-    if (failsInARow < MAX_FAILS_IN_A_ROW) advance(true);
+    if (!busy && failsInARow < MAX_FAILS_IN_A_ROW) advance(true);
   }
 }
 

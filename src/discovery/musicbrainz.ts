@@ -72,6 +72,8 @@ export type ArtistDetails = {
     releaseMbid: string | null;
     releaseTitle: string | null;
   }>;
+  /** True when the songs could not be fetched, as opposed to the artist having none. */
+  topRecordingsUnavailable?: boolean;
   suggestedArtists: Array<{ id: string; name: string; imageUrl: string | null }>;
 };
 
@@ -93,3 +95,4 @@ export interface MusicBrainzClient {
 
 export { HttpMusicBrainz } from "./httpMusicBrainz.js";
 export { FakeMusicBrainz } from "./fakeMusicBrainz.js";
+export { MbNotFoundError, MbUnavailableError } from "./mbErrors.js";
