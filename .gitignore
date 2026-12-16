@@ -1,0 +1,14 @@
+node_modules/
+dist/
+data/
+staging/
+quarantine/
+.env
+*.db
+*.db-journal
+test-results/
+playwright-report/
+blob-report/
+.DS_Store
+coverage/
+.vite/

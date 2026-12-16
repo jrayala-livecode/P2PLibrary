@@ -1,0 +1,113 @@
+import type { Db } from "../client.js";
+
+export type JobRow = {
+  id: string;
+  recording_mbid: string;
+  release_mbid: string | null;
+  title: string | null;
+  artist: string | null;
+  album: string | null;
+  duration_sec: number | null;
+  priority: number;
+  status: string;
+  progress: number;
+  stream_url: string | null;
+  error: string | null;
+  slskd_search_id: string | null;
+  attempt: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export function getJob(db: Db, id: string): JobRow | undefined {
+  return db.prepare("SELECT * FROM jobs WHERE id = ?").get(id) as JobRow | undefined;
+}
+
+export function findActiveByMbid(db: Db, mbid: string): JobRow | undefined {
+  return db
+    .prepare(
+      `SELECT * FROM jobs
+       WHERE recording_mbid = ?
+         AND status IN ('queued','searching','downloading','validating')
+       ORDER BY priority ASC, created_at ASC LIMIT 1`,
+    )
+    .get(mbid) as JobRow | undefined;
+}
+
+export function listJobs(db: Db, limit = 100): JobRow[] {
+  return db
+    .prepare("SELECT * FROM jobs ORDER BY priority ASC, created_at DESC LIMIT ?")
+    .all(limit) as JobRow[];
+}
+
+export function listQueued(db: Db): JobRow[] {
+  return db
+    .prepare(
+      `SELECT * FROM jobs
+       WHERE status IN ('queued','searching','downloading','validating')
+       ORDER BY priority ASC, created_at ASC`,
+    )
+    .all() as JobRow[];
+}
+
+export function insertJob(
+  db: Db,
+  job: {
+    id: string;
+    recording_mbid: string;
+    release_mbid?: string | null;
+    title?: string | null;
+    artist?: string | null;
+    album?: string | null;
+    duration_sec?: number | null;
+    priority?: number;
+    status?: string;
+  },
+): void {
+  db.prepare(
+    `INSERT INTO jobs (
+      id, recording_mbid, release_mbid, title, artist, album, duration_sec,
+      priority, status
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    job.id,
+    job.recording_mbid,
+    job.release_mbid ?? null,
+    job.title ?? null,
+    job.artist ?? null,
+    job.album ?? null,
+    job.duration_sec ?? null,
+    job.priority ?? 100,
+    job.status ?? "queued",
+  );
+}
+
+export function updateJob(
+  db: Db,
+  id: string,
+  patch: Partial<{
+    status: string;
+    progress: number;
+    stream_url: string | null;
+    error: string | null;
+    slskd_search_id: string | null;
+    attempt: number;
+  }>,
+): void {
+  const current = getJob(db, id);
+  if (!current) return;
+  db.prepare(
+    `UPDATE jobs SET
+      status = ?, progress = ?, stream_url = ?, error = ?,
+      slskd_search_id = ?, attempt = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+  ).run(
+    patch.status ?? current.status,
+    patch.progress ?? current.progress,
+    patch.stream_url === undefined ? current.stream_url : patch.stream_url,
+    patch.error === undefined ? current.error : patch.error,
+    patch.slskd_search_id === undefined ? current.slskd_search_id : patch.slskd_search_id,
+    patch.attempt ?? current.attempt,
+    id,
+  );
+}

@@ -1,0 +1,21 @@
+services:
+  p2plibrary:
+    build: .
+    container_name: p2plibrary
+    restart: unless-stopped
+    ports:
+      - "8787:8787"
+    env_file:
+      - .env
+    environment:
+      HOST: "0.0.0.0"
+      PORT: "8787"
+      DATA_DIR: /data
+      STAGING_DIR: /data/staging
+      QUARANTINE_DIR: /data/quarantine
+    volumes:
+      - ./data:/data
+      - ${LIBRARY_PATH:-/mnt/pool/internal/music/completed}:${LIBRARY_PATH:-/mnt/pool/internal/music/completed}
+      - ${SLSKD_COMPLETED_PATH:-/mnt/pool/internal/music/incoming}:${SLSKD_COMPLETED_PATH:-/mnt/pool/internal/music/incoming}:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

@@ -1,0 +1,38 @@
+{
+  "name": "p2plibrary",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:ui\"",
+    "dev:server": "tsx watch src/main.ts",
+    "dev:ui": "vite",
+    "build": "vite build && tsc -p tsconfig.server.json && mkdir -p dist/server/db && cp src/db/schema.sql dist/server/db/schema.sql",
+    "start": "node dist/server/main.js",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test",
+    "test:all": "npm test && npm run test:e2e",
+    "verify:done": "node scripts/verify-done-loop.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.14.1",
+    "better-sqlite3": "^11.9.1",
+    "chokidar": "^4.0.3",
+    "hono": "^4.7.8",
+    "music-metadata": "^11.2.1",
+    "zod": "^3.24.4"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@sveltejs/vite-plugin-svelte": "^5.0.3",
+    "@types/better-sqlite3": "^7.6.13",
+    "@types/node": "^22.15.3",
+    "concurrently": "^9.1.2",
+    "svelte": "^5.28.2",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.3",
+    "vitest": "^3.1.2"
+  }
+}
