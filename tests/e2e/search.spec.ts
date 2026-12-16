@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 
-test("search page shows and returns artists/tracks", async ({ page }) => {
+test("explore search returns artists/tracks", async ({ page }) => {
   await page.goto("/");
+  await page.getByTestId("nav-search").click();
   await expect(page.getByTestId("search-page")).toBeVisible();
   await page.getByTestId("search-input").fill("Test");
   await page.getByTestId("search-input").press("Enter");
