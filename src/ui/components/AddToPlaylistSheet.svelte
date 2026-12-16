@@ -1,74 +1,96 @@
 <script lang="ts">
   import { api } from "../lib/api";
-  import type { CatalogTrack } from "../lib/types";
+  import { cached, invalidate } from "../lib/cache.svelte";
+  import type { PlaylistSummary, TrackItem } from "../lib/items";
+  import { toast } from "../lib/toast.svelte";
+  import { ui } from "../lib/ui.svelte";
+  import IconButton from "./IconButton.svelte";
 
-  let {
-    track,
-    onClose,
-  }: {
-    track: CatalogTrack;
-    onClose: () => void;
-  } = $props();
+  let { track }: { track: TrackItem } = $props();
 
-  let playlists = $state<Array<{ id: string; name: string }>>([]);
+  let playlists = $state<PlaylistSummary[] | null>(null);
   let name = $state("");
-  let msg = $state("");
+  let sheet: HTMLElement;
 
-  async function load() {
-    playlists = await api("/api/playlists");
-  }
+  const close = () => (ui.playlistFor = null);
 
   $effect(() => {
-    void load();
+    void cached<PlaylistSummary[]>("/api/playlists").then((list) => (playlists = list));
+    sheet.focus();
   });
 
-  async function add(id: string) {
-    await api(`/api/playlists/${id}/tracks`, {
-      method: "POST",
-      body: JSON.stringify({
-        recordingMbid: track.recordingMbid,
-        releaseMbid: track.releaseMbid,
-        title: track.title,
-        artistName: track.artistName,
-      }),
-    });
-    msg = "Added";
-    setTimeout(onClose, 400);
+  async function add(id: string, label: string) {
+    try {
+      await api(`/api/playlists/${id}/tracks`, {
+        method: "POST",
+        body: JSON.stringify({
+          recordingMbid: track.recordingMbid,
+          releaseMbid: track.releaseMbid,
+          title: track.title,
+          artistName: track.artistName,
+          artistMbid: track.artistMbid,
+          durationSec: track.durationSec,
+        }),
+      });
+      invalidate("/api/playlists", "/api/home");
+      toast(`Added to ${label}`);
+    } catch {
+      toast("Could not add to playlist", "error");
+    }
+    close();
   }
 
-  async function create() {
+  async function create(e: Event) {
+    e.preventDefault();
+    const label = name.trim() || "New playlist";
     const pl = await api<{ id: string }>("/api/playlists", {
       method: "POST",
-      body: JSON.stringify({ name: name || "New playlist" }),
+      body: JSON.stringify({ name: label }),
     });
-    await add(pl.id);
+    await add(pl.id, label);
   }
 </script>
 
-<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-<div class="backdrop" onclick={onClose} data-testid="playlist-sheet" role="presentation">
+<svelte:window onkeydown={(e) => e.key === "Escape" && close()} />
+
+<div class="backdrop" role="presentation" onpointerdown={(e) => e.target === e.currentTarget && close()}>
   <div
     class="sheet"
     role="dialog"
+    aria-modal="true"
     aria-label="Add to playlist"
     tabindex="-1"
-    onclick={(e) => e.stopPropagation()}
-    onkeydown={(e) => e.stopPropagation()}
+    data-testid="playlist-sheet"
+    bind:this={sheet}
   >
-    <h3>Add to playlist</h3>
-    <p class="sub">{track.title} — {track.artistName}</p>
+    <header>
+      <div>
+        <h2>Add to playlist</h2>
+        <p class="muted ellipsis">{track.title} · {track.artistName}</p>
+      </div>
+      <IconButton icon="close" label="Close" onclick={close} />
+    </header>
     <ul>
-      {#each playlists as p}
+      {#each playlists ?? [] as p (p.id)}
         <li>
-          <button type="button" onclick={() => add(p.id)}>{p.name}</button>
+          <button type="button" onclick={() => add(p.id, p.name)}>
+            <span class="ellipsis">{p.name}</span>
+            <span class="muted">{p.trackCount}</span>
+          </button>
         </li>
       {/each}
+      {#if playlists?.length === 0}<li class="muted none">No playlists yet.</li>{/if}
     </ul>
-    <div class="create">
-      <input type="text" placeholder="New playlist name" bind:value={name} />
-      <button type="button" class="primary" onclick={create}>Create</button>
-    </div>
-    {#if msg}<p class="ok">{msg}</p>{/if}
+    <form onsubmit={create}>
+      <input
+        class="field"
+        type="text"
+        placeholder="New playlist name"
+        aria-label="New playlist name"
+        bind:value={name}
+      />
+      <button type="submit" class="btn btn-primary">Create</button>
+    </form>
   </div>
 </div>
 
@@ -76,49 +98,63 @@
   .backdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.65);
+    z-index: 50;
     display: grid;
-    place-items: end center;
-    z-index: 40;
-    padding: var(--space-4);
+    place-items: center;
+    padding: var(--space-3);
+    background: rgba(0, 0, 0, 0.7);
   }
   .sheet {
-    width: min(28rem, 100%);
-    background: var(--bg-elevated);
+    width: min(420px, 100%);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--bg-raised);
     border: 1px solid var(--line);
-    border-radius: 12px;
-    padding: var(--space-4);
+    outline: none;
   }
-  h3 {
-    margin: 0 0 var(--space-2);
+  header {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-width: 0;
   }
-  .sub {
-    color: var(--muted);
-    font-size: var(--fs-sm);
+  header > div {
+    min-width: 0;
   }
   ul {
     list-style: none;
-    padding: 0;
     margin: var(--space-3) 0;
-    max-height: 12rem;
-    overflow: auto;
+    padding: 0;
+    max-height: 40dvh;
+    overflow-y: auto;
   }
   li button {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
     width: 100%;
+    height: 44px;
+    align-items: center;
+    padding: 0 var(--space-2);
     text-align: left;
-    padding: 0.7rem 0.4rem;
-    border-bottom: 1px solid var(--line);
   }
-  .create {
+  li button:hover {
+    background: var(--bg-hover);
+  }
+  .none {
+    padding: var(--space-2);
+  }
+  form {
     display: flex;
     gap: var(--space-2);
   }
-  .create input {
-    background: var(--bg-highlight);
-    border-radius: var(--radius-sm);
-    padding: 0.6rem 0.8rem;
+  form input {
+    flex: 1;
+    min-width: 0;
   }
-  .ok {
-    color: var(--accent);
+  @media (max-width: 767px) {
+    .backdrop {
+      place-items: end center;
+    }
   }
 </style>

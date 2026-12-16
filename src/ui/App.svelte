@@ -1,7 +1,11 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "./lib/api";
-  import { playTrack } from "./lib/player";
+  import { downloads } from "./lib/downloads.svelte";
+  import type { TrackItem } from "./lib/items";
+  import { playback } from "./lib/playback.svelte";
+  import { onPlayerKey } from "./lib/shortcuts";
+  import { ui } from "./lib/ui.svelte";
   import { router } from "./lib/router.svelte";
   import type { CatalogTrack } from "./lib/types";
   import HomePage from "./routes/HomePage.svelte";
@@ -17,12 +21,21 @@
   import NavRail from "./components/NavRail.svelte";
   import ScrollPane from "./components/ScrollPane.svelte";
   import TopBar from "./components/TopBar.svelte";
+  import ContextMenu from "./components/ContextMenu.svelte";
+  import NowPlaying from "./components/NowPlaying.svelte";
+  import QueuePanel from "./components/QueuePanel.svelte";
+  import Toast from "./components/Toast.svelte";
 
   let shareWarning = $state("");
-  let addTrack = $state<CatalogTrack | null>(null);
   const route = $derived(router.route);
 
-  onMount(async () => {
+  onMount(() => {
+    downloads.start();
+    void checkShares();
+    return downloads.stop;
+  });
+
+  async function checkShares() {
     try {
       const health = await api<{
         checks: Array<{ name: string; ok: boolean; detail?: string }>;
@@ -32,27 +45,33 @@
     } catch {
       /* the banner is advisory */
     }
-  });
+  }
 
   const toArtist = (id: string) => router.navigate({ name: "artist", id });
   const toAlbum = (id: string) => router.navigate({ name: "album", id, source: "release-group" });
   const toPlaylist = (id: string) => router.navigate({ name: "playlist", id });
-  const onAdd = (t: CatalogTrack) => (addTrack = t);
-
-  function onPlay(t: CatalogTrack, queue?: string[]) {
-    void playTrack({
-      recordingMbid: t.recordingMbid,
-      releaseMbid: t.releaseMbid,
-      title: t.title,
-      artist: t.artistName,
-      artistMbid: t.artistMbid,
-      coverUrl: t.coverUrl,
-      queue,
-    });
-  }
+  /** Bridges the pre-overhaul pages to the new player until they are rebuilt. */
+  const asItem = (t: CatalogTrack): TrackItem => ({
+    recordingMbid: t.recordingMbid,
+    title: t.title,
+    artistName: t.artistName,
+    artistMbid: t.artistMbid ?? null,
+    releaseMbid: t.releaseMbid ?? null,
+    releaseGroupMbid: t.releaseGroupMbid ?? null,
+    albumTitle: null,
+    coverUrl: t.coverUrl ?? null,
+    durationSec: t.durationSec ?? null,
+    availability: t.availability === "partial" ? "missing" : t.availability,
+    jobId: t.jobId ?? null,
+    progress: null,
+  });
+  const onAdd = (t: CatalogTrack) => (ui.playlistFor = asItem(t));
+  const onPlay = (t: CatalogTrack) => playback.playTracks([asItem(t)]);
 </script>
 
-<div class="shell">
+<svelte:window onkeydown={onPlayerKey} />
+
+<div class="shell" class:queue-open={ui.queueOpen}>
   <NavRail />
 
   <div class="stage">
@@ -100,10 +119,12 @@
     </ScrollPane>
   </div>
 
-  <div class="player"><PlayerBar onArtist={toArtist} /></div>
-  {#if addTrack}
-    <AddToPlaylistSheet track={addTrack} onClose={() => (addTrack = null)} />
-  {/if}
+  {#if ui.queueOpen}<QueuePanel />{/if}
+  <div class="player"><PlayerBar /></div>
+  {#if ui.nowPlayingOpen}<NowPlaying />{/if}
+  {#if ui.playlistFor}<AddToPlaylistSheet track={ui.playlistFor} />{/if}
+  <ContextMenu />
+  <Toast />
 </div>
 
 <style>
@@ -123,6 +144,9 @@
     flex-direction: column;
     min-width: 0;
     min-height: 0;
+  }
+  .shell > :global(.panel) {
+    grid-area: 1 / 3;
   }
   .player {
     grid-area: 2 / 1 / 3 / -1;
