@@ -19,12 +19,56 @@ export interface SlskdClient {
   cancel(username: string, id: string): Promise<void>;
 }
 
+export type SearchTiming = {
+  pollMs: number;
+  /** Longest wait for slskd to end a search before taking whatever it has. */
+  deadlineMs: number;
+  sleep: (ms: number) => Promise<void>;
+  now: () => number;
+};
+
+const DEFAULT_TIMING: SearchTiming = {
+  pollMs: 1500,
+  deadlineMs: 45_000,
+  sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
+  now: Date.now,
+};
+
+type SearchResponse = {
+  username: string;
+  uploadSpeed?: number;
+  hasFreeUploadSlot?: boolean;
+  queueLength?: number;
+  files?: Array<{ filename: string; size: number; bitRate?: number; length?: number; code?: string }>;
+};
+
+function candidatesOf(responses: SearchResponse[]): Candidate[] {
+  return responses.flatMap((r) =>
+    (r.files ?? []).map((f) => ({
+      username: r.username,
+      filename: f.filename,
+      size: f.size,
+      bitrate: f.bitRate ?? null,
+      length: f.length ?? null,
+      code: f.code ?? null,
+      speed: r.uploadSpeed ?? null,
+      freeSlot: r.hasFreeUploadSlot ?? null,
+      queueLength: r.queueLength ?? null,
+    })),
+  );
+}
+
 export class HttpSlskdClient implements SlskdClient {
   constructor(
     private readonly baseUrl: string,
     private readonly apiKey: string,
     private readonly fetchFn: typeof fetch = fetch,
-  ) {}
+    timing: Partial<SearchTiming> = {},
+  ) {
+    this.timing = { ...DEFAULT_TIMING, ...timing };
+  }
+
+  private readonly timing: SearchTiming;
 
   private headers(): HeadersInit {
     return {
@@ -58,6 +102,10 @@ export class HttpSlskdClient implements SlskdClient {
     }
   }
 
+  /**
+   * slskd lists a search's responses only once the search has ended, which takes 15-30 s,
+   * so this waits for the end instead of reading an empty list early.
+   */
   async search(query: string): Promise<{ id: string; candidates: Candidate[] }> {
     const start = await this.fetchFn(this.url("/api/v0/searches"), {
       method: "POST",
@@ -65,45 +113,19 @@ export class HttpSlskdClient implements SlskdClient {
       body: JSON.stringify({ searchText: query }),
     });
     if (!start.ok) throw new Error(`slskd search failed: ${start.status}`);
-    const body = (await start.json()) as { id: string };
-    const id = body.id;
+    const { id } = (await start.json()) as { id: string };
 
-    const deadline = Date.now() + 12_000;
-    let candidates: Candidate[] = [];
-    while (Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 1500));
-      const res = await this.fetchFn(this.url(`/api/v0/searches/${id}/responses`), {
-        headers: this.headers(),
-      });
-      if (!res.ok) continue;
-      const responses = (await res.json()) as Array<{
-        username: string;
-        uploadSpeed?: number;
-        files?: Array<{
-          filename: string;
-          size: number;
-          bitRate?: number;
-          length?: number;
-          code?: string;
-        }>;
-      }>;
-      candidates = [];
-      for (const r of responses) {
-        for (const f of r.files ?? []) {
-          candidates.push({
-            username: r.username,
-            filename: f.filename,
-            size: f.size,
-            bitrate: f.bitRate ?? null,
-            length: f.length ?? null,
-            code: f.code ?? null,
-            speed: r.uploadSpeed ?? null,
-          });
-        }
-      }
-      if (candidates.length >= 5) break;
+    const deadline = this.timing.now() + this.timing.deadlineMs;
+    while (this.timing.now() < deadline) {
+      await this.timing.sleep(this.timing.pollMs);
+      const res = await this.fetchFn(this.url(`/api/v0/searches/${id}`), { headers: this.headers() });
+      if (res.ok && ((await res.json()) as { isComplete?: boolean }).isComplete) break;
     }
-    return { id, candidates };
+    const res = await this.fetchFn(this.url(`/api/v0/searches/${id}/responses`), {
+      headers: this.headers(),
+    });
+    if (!res.ok) throw new Error(`slskd search results failed: ${res.status}`);
+    return { id, candidates: candidatesOf((await res.json()) as SearchResponse[]) };
   }
 
   async download(username: string, filename: string, size: number): Promise<void> {

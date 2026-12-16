@@ -1,3 +1,4 @@
+import { durationsMatch } from "./duration.js";
 import { parseFile } from "music-metadata";
 
 export type ProbeResult = {
@@ -43,7 +44,7 @@ export async function probeFile(
 
     if (
       expected?.durationSec != null &&
-      durationSec !== expected.durationSec
+      !durationsMatch(durationSec, expected.durationSec)
     ) {
       return {
         ok: false,
@@ -84,7 +85,4 @@ export async function probeFile(
 }
 
 /** Pure helper for tests: whole-second MB duration equality. */
-export function durationsMatch(fileSec: number | null, mbSec: number | null): boolean {
-  if (fileSec == null || mbSec == null) return false;
-  return Math.round(fileSec) === Math.round(mbSec);
-}
+export { durationsMatch } from "./duration.js";

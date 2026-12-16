@@ -97,6 +97,15 @@ describe("play pipeline", () => {
     rmSync(root, { recursive: true, force: true });
   });
 
+  it("requeues a job that a restart left mid-search", async () => {
+    await resolvePlay(db, worker["mb"], { recordingMbid: TRACK_A });
+    const [job] = listJobs(db);
+    db.prepare("UPDATE jobs SET status = 'searching' WHERE id = ?").run(job.id);
+    worker.start(60_000);
+    worker.stop();
+    expect(listJobs(db)[0]).toMatchObject({ id: job.id, status: "queued", error: null });
+  });
+
   it("downloads once, validates duration, promotes, enqueues album remainder, dedupes", async () => {
     const mb = new FakeMusicBrainz({
       recordings: [

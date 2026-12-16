@@ -43,4 +43,28 @@ describe("rankCandidates", () => {
     expect(ranked).toHaveLength(1);
     expect(ranked[0].filename).toBe("b.flac");
   });
+
+  it("accepts rips a few seconds off the expected duration", () => {
+    const ranked = rankCandidates(
+      [
+        { username: "a", filename: "a.flac", size: 1, length: 64 },
+        { username: "b", filename: "b.flac", size: 1, length: 68 },
+        { username: "c", filename: "c.flac", size: 1, length: 69 },
+      ],
+      { formats: ["flac"], minBitrate: 192, expectedDurationSec: 65 },
+    );
+    expect(ranked.map((c) => c.username)).toEqual(["a", "b"]);
+  });
+
+  it("puts peers with a free upload slot first within a format", () => {
+    const ranked = rankCandidates(
+      [
+        { username: "busy", filename: "a.flac", size: 1, speed: 900, freeSlot: false },
+        { username: "free", filename: "b.flac", size: 1, speed: 10, freeSlot: true },
+        { username: "mp3", filename: "c.mp3", size: 1, bitrate: 320, speed: 999, freeSlot: true },
+      ],
+      { formats: ["flac", "mp3_320"], minBitrate: 192 },
+    );
+    expect(ranked.map((c) => c.username)).toEqual(["free", "busy", "mp3"]);
+  });
 });

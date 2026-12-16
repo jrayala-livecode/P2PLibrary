@@ -144,3 +144,19 @@ export function listDownloads(db: Db): JobRow[] {
     )
     .all() as JobRow[];
 }
+
+/**
+ * Puts jobs a previous run left mid-flight back in the queue. Nothing tracks them after a
+ * restart, so they would stay "searching" forever and block a new request for the song.
+ * A download gets its attempt back, so the same peer is tried again.
+ */
+export function requeueInterrupted(db: Db): number {
+  return db
+    .prepare(
+      `UPDATE jobs SET
+         attempt = CASE WHEN status = 'downloading' THEN MAX(attempt - 1, 0) ELSE attempt END,
+         status = 'queued', progress = 0, error = NULL, updated_at = datetime('now')
+       WHERE status IN ('searching','downloading','validating')`,
+    )
+    .run().changes;
+}

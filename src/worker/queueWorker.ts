@@ -7,7 +7,7 @@ import type { SlskdClient } from "../download/slskdClient.js";
 import { rankCandidates } from "../download/ranker.js";
 import { getJsonSetting } from "../db/repos/settings.js";
 import { findByMbid } from "../db/repos/tracks.js";
-import { getJob, listQueued, updateJob } from "../db/repos/jobs.js";
+import { getJob, listQueued, requeueInterrupted, updateJob } from "../db/repos/jobs.js";
 import { addEvent } from "../db/repos/events.js";
 import { stagingPathFor } from "../validate/promote.js";
 import { enqueueReleaseTracks } from "./albumEnqueue.js";
@@ -37,6 +37,7 @@ export class QueueWorker {
 
   start(intervalMs = 2000) {
     if (this.timer) return;
+    requeueInterrupted(this.db);
     this.timer = setInterval(() => void this.tick(), intervalMs);
   }
 
