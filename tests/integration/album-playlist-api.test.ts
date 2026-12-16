@@ -148,3 +148,44 @@ describe("adding many songs to a playlist", () => {
     expect((await t.send("POST", "/api/playlists/nope/tracks", { tracks: [track("a")] })).status).toBe(404);
   });
 });
+
+describe("download monitor", () => {
+  let t: TestApp;
+
+  beforeEach(async () => {
+    t = await createTestApp({
+      recordings: ["one", "two", "three"].map((id) => ({
+        id,
+        title: `Song ${id}`,
+        artist: "Band",
+        lengthSec: 100,
+        score: 100,
+      })),
+    });
+  });
+
+  afterEach(() => t.close());
+
+  it("reports downloads by state, disk space and the Soulseek connection", async () => {
+    for (const id of ["one", "two", "three"]) await t.send("POST", "/api/download", { recordingMbid: id });
+    const set = (id: string, status: string, error: string | null = null) =>
+      t.db.prepare("UPDATE jobs SET status = ?, error = ? WHERE recording_mbid = ?").run(status, error, id);
+    set("two", "failed", "no_candidates");
+    set("three", "ready");
+
+    const monitor = await t.get("/api/monitor");
+    expect(monitor.active.map((d: any) => [d.title, d.status])).toEqual([["Song one", "queued"]]);
+    expect(monitor.failed.map((d: any) => [d.title, d.error])).toEqual([["Song two", "no_candidates"]]);
+    expect(monitor.finished.map((d: any) => d.title)).toEqual(["Song three"]);
+    expect(monitor.finished[0].endedAt).toMatch(/^\d{4}-\d\d-\d\dT[\d:]+Z$/);
+    expect(monitor.soulseekOk).toBe(true);
+    expect(monitor.disk.totalBytes).toBeGreaterThan(0);
+    expect(monitor.disk.freeBytes).toBeLessThanOrEqual(monitor.disk.totalBytes);
+
+    // Retrying the failed song moves it back to the active list.
+    await t.send("POST", "/api/download", { recordingMbid: "two" });
+    const again = await t.get("/api/monitor");
+    expect(again.failed).toEqual([]);
+    expect(again.active).toHaveLength(2);
+  });
+});

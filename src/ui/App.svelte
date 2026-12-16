@@ -19,6 +19,7 @@
   import TopBar from "./components/TopBar.svelte";
   import AlbumPage from "./routes/AlbumPage.svelte";
   import ArtistPage from "./routes/ArtistPage.svelte";
+  import DownloadsPage from "./routes/DownloadsPage.svelte";
   import ExplorePage from "./routes/ExplorePage.svelte";
   import HomePage from "./routes/HomePage.svelte";
   import LibraryPage from "./routes/LibraryPage.svelte";
@@ -85,6 +86,8 @@
             <AlbumPage id={route.id} source={route.source} />
           {:else if route.name === "playlist"}
             <PlaylistPage id={route.id} />
+          {:else if route.name === "downloads"}
+            <DownloadsPage />
           {:else if route.name === "review"}
             <ReviewPage />
           {:else if route.name === "settings"}

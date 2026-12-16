@@ -52,6 +52,20 @@ test("album", async ({ page, request }) => {
   await shot(page, "album");
 });
 
+test("downloads", async ({ page, request }) => {
+  await request.post("/e2e/job", {
+    data: { id: "v-run", recordingMbid: "v-1", title: "Halfway Song", status: "downloading", progress: 0.5 },
+  });
+  await request.post("/e2e/job", {
+    data: { id: "v-fail", recordingMbid: "v-3", title: "Lost Song", status: "failed", error: "no_candidates" },
+  });
+  await page.goto("/downloads");
+  await expect(page.getByTestId("downloads-failed")).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  // Free space is the machine's, not the design's.
+  await expect(page).toHaveScreenshot("downloads.png", { mask: [page.getByTestId("disk-space")] });
+});
+
 test("now playing", async ({ page }) => {
   await playLongSong(page);
   await page.getByTestId("player-toggle").click();

@@ -7,7 +7,9 @@ import { router } from "./router.svelte";
 import { toast } from "./toast.svelte";
 import { ui } from "./ui.svelte";
 
-export async function downloadTrack(track: TrackItem) {
+export async function downloadTrack(
+  track: Pick<TrackItem, "recordingMbid" | "releaseMbid" | "title">,
+) {
   try {
     await api("/api/download", {
       method: "POST",

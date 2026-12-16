@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { downloads } from "../lib/downloads.svelte";
   import type { IconName } from "../lib/icons";
   import { router } from "../lib/router.svelte";
   import { formatRoute, sectionOf, type Route, type Section } from "../lib/routes";
@@ -22,6 +23,13 @@
       icon: "library",
       testid: "nav-library",
       to: { name: "library", tab: "playlists", sort: "added", q: "" },
+    },
+    {
+      section: "downloads",
+      label: "Downloads",
+      icon: "download",
+      testid: "nav-downloads",
+      to: { name: "downloads" },
     },
     { section: "review", label: "Review", icon: "review", testid: "nav-review", to: { name: "review" } },
     {
@@ -61,7 +69,12 @@
       aria-current={active === item.section ? "page" : undefined}
       onclick={(e) => onClick(e, item)}
     >
-      <Icon name={item.icon} />
+      <span class="glyph">
+        <Icon name={item.icon} />
+        {#if item.section === "downloads" && downloads.active.length}
+          <span class="badge" data-testid="nav-downloads-count">{downloads.active.length}</span>
+        {/if}
+      </span>
       <span class="label">{item.label}</span>
     </a>
   {/each}
@@ -107,6 +120,24 @@
     font-weight: 500;
     transition: background var(--fade);
   }
+  .glyph {
+    position: relative;
+    display: grid;
+  }
+  .badge {
+    position: absolute;
+    top: -6px;
+    right: -10px;
+    min-width: 16px;
+    padding: 0 4px;
+    border-radius: var(--radius);
+    background: var(--accent);
+    color: var(--ink);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 16px;
+    text-align: center;
+  }
   .item:hover {
     background: var(--bg-hover);
     color: var(--ink);
@@ -115,7 +146,7 @@
     background: var(--bg-highlight);
     color: var(--ink);
   }
-  .item[data-testid="nav-review"] {
+  .item[data-testid="nav-downloads"] {
     margin-top: var(--space-3);
   }
 
@@ -152,7 +183,7 @@
       display: none;
     }
     .item,
-    .item[data-testid="nav-review"] {
+    .item[data-testid="nav-downloads"] {
       flex: 1;
       height: auto;
       margin: 0;

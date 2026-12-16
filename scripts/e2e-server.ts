@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { serve } from "@hono/node-server";
 import { createApp } from "../src/app.js";
 import { loadConfig } from "../src/config.js";
+import { insertJob, updateJob } from "../src/db/repos/jobs.js";
 import type { ArtworkService } from "../src/discovery/artwork.js";
 import { FakeMusicBrainz } from "../src/discovery/musicbrainz.js";
 import { FakeSlskdClient } from "../src/download/slskdClient.js";
@@ -87,6 +88,14 @@ app.post("/e2e/reset", (c) => {
 app.post("/e2e/mb-fail", async (c) => {
   const { calls } = await c.req.json<{ calls: number }>();
   mb.failNext(calls);
+  return c.json({ ok: true });
+});
+
+/** Plants a download job in a given state, for the monitor specs. */
+app.post("/e2e/job", async (c) => {
+  const job = await c.req.json<{ id: string; recordingMbid: string; title: string; status: string; error?: string; progress?: number }>();
+  insertJob(services.db, { id: job.id, recording_mbid: job.recordingMbid, title: job.title, artist: "Test Artist", status: job.status });
+  updateJob(services.db, job.id, { error: job.error ?? null, progress: job.progress ?? 0 });
   return c.json({ ok: true });
 });
 

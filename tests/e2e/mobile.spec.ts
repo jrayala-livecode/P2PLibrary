@@ -36,6 +36,7 @@ test("pages fit the screen width", async ({ page, request }) => {
     [`/artist/${ids.ARTIST}`, "artist-name"],
     [`/album/${ids.PLAYABLE_RELEASE}`, "song-row"],
     [`/album/${ids.PARTIAL_RELEASE}`, "album-extras"],
+    ["/downloads", "disk-space"],
     ["/settings", "settings-page"],
   ];
   for (const [path, ready] of pages) {

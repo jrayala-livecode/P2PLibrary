@@ -1,7 +1,7 @@
 export type LibraryTab = "playlists" | "songs" | "albums" | "artists";
 export type SearchKind = "songs" | "albums" | "artists";
 export type AlbumSource = "release" | "release-group" | "library";
-export type Section = "home" | "explore" | "library" | "review" | "settings";
+export type Section = "home" | "explore" | "library" | "downloads" | "review" | "settings";
 
 export type Route =
   | { name: "home" }
@@ -11,6 +11,7 @@ export type Route =
   | { name: "artist"; id: string }
   | { name: "album"; id: string; source: AlbumSource }
   | { name: "playlist"; id: string }
+  | { name: "downloads" }
   | { name: "review" }
   | { name: "settings" };
 
@@ -55,6 +56,8 @@ export function parseRoute(pathname: string, search = ""): Route {
       return a ? { name: "album", id: a, source: "release" } : { name: "home" };
     case "playlist":
       return a ? { name: "playlist", id: a } : { name: "home" };
+    case "downloads":
+      return { name: "downloads" };
     case "review":
       return { name: "review" };
     case "settings":
@@ -94,6 +97,7 @@ export function formatRoute(r: Route): string {
 export function sectionOf(r: Route): Section {
   switch (r.name) {
     case "home":
+    case "downloads":
     case "review":
     case "settings":
     case "library":

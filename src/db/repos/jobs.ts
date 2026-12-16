@@ -160,3 +160,14 @@ export function requeueInterrupted(db: Db): number {
     )
     .run().changes;
 }
+
+/** Jobs that finished or failed in the last `hours`, newest first. */
+export function listEnded(db: Db, hours = 24, limit = 200): JobRow[] {
+  return db
+    .prepare(
+      `SELECT * FROM jobs
+       WHERE status IN ('ready','failed') AND updated_at >= datetime('now', ?)
+       ORDER BY updated_at DESC, rowid DESC LIMIT ?`,
+    )
+    .all(`-${hours} hours`, limit) as JobRow[];
+}

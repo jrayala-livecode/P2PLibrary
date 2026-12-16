@@ -4,6 +4,7 @@ import { registerArtRoutes } from "./routes/art.js";
 import { registerCatalogRoutes } from "./routes/catalog.js";
 import { registerHomeRoutes } from "./routes/home.js";
 import { registerLibraryRoutes } from "./routes/library.js";
+import { registerMonitorRoutes } from "./routes/monitor.js";
 import { registerPlaybackRoutes } from "./routes/playback.js";
 import { registerPlaylistRoutes } from "./routes/playlists.js";
 import { registerReviewRoutes } from "./routes/review.js";
@@ -22,5 +23,6 @@ export function registerRoutes(app: Hono, s: AppServices) {
   registerHomeRoutes(app, s);
   registerPlaylistRoutes(app, s);
   registerPlaybackRoutes(app, s);
+  registerMonitorRoutes(app, s);
   registerReviewRoutes(app, s);
 }
