@@ -1,121 +1,166 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { api } from "../lib/api";
+  import { toast } from "../lib/toast.svelte";
+  import IconButton from "../components/IconButton.svelte";
 
+  type Settings = {
+    formats: string[];
+    availableFormats: string[];
+    minBitrate: number;
+    libraryPath: string;
+    slskdUrl: string;
+    shareReminder: string;
+  };
+
+  let settings = $state<Settings | null>(null);
   let formats = $state<string[]>([]);
-  let available = $state<string[]>([]);
   let minBitrate = $state(192);
-  let libraryPath = $state("");
-  let slskdUrl = $state("");
-  let reminder = $state("");
   let saved = $state(false);
+  let scanning = $state(false);
 
   onMount(async () => {
-    const s = await api<{
-      formats: string[];
-      availableFormats: string[];
-      minBitrate: number;
-      libraryPath: string;
-      slskdUrl: string;
-      shareReminder: string;
-    }>("/api/settings");
-    formats = s.formats;
-    available = s.availableFormats;
-    minBitrate = s.minBitrate;
-    libraryPath = s.libraryPath;
-    slskdUrl = s.slskdUrl;
-    reminder = s.shareReminder;
+    settings = await api<Settings>("/api/settings");
+    formats = settings.formats;
+    minBitrate = settings.minBitrate;
   });
 
-  function toggle(fmt: string) {
-    if (formats.includes(fmt)) formats = formats.filter((f) => f !== fmt);
-    else formats = [...formats, fmt];
-  }
+  const unused = $derived((settings?.availableFormats ?? []).filter((f) => !formats.includes(f)));
 
-  function move(fmt: string, dir: -1 | 1) {
-    const i = formats.indexOf(fmt);
-    if (i < 0) return;
+  function move(i: number, dir: -1 | 1) {
     const j = i + dir;
     if (j < 0 || j >= formats.length) return;
     const next = [...formats];
     [next[i], next[j]] = [next[j], next[i]];
     formats = next;
+    saved = false;
   }
 
   async function save() {
-    await api("/api/settings", {
-      method: "PUT",
-      body: JSON.stringify({ formats, minBitrate }),
-    });
+    await api("/api/settings", { method: "PUT", body: JSON.stringify({ formats, minBitrate }) });
     saved = true;
+  }
+
+  async function scan() {
+    scanning = true;
+    try {
+      await api("/api/library/scan", { method: "POST" });
+      toast("Library scan finished");
+    } catch {
+      toast("Library scan failed", "error");
+    }
+    scanning = false;
   }
 </script>
 
 <section data-testid="settings-page">
   <h1>Settings</h1>
-  <p class="muted">{reminder}</p>
+  {#if settings}
+    <p class="muted lead">{settings.shareReminder}</p>
 
-  <h2>Formats (order = preference)</h2>
-  <ul>
-    {#each formats as fmt}
-      <li class="row">
-        <span>{fmt}</span>
-        <span>
-          <button onclick={() => move(fmt, -1)}>Up</button>
-          <button onclick={() => move(fmt, 1)}>Down</button>
-          <button onclick={() => toggle(fmt)}>Remove</button>
-        </span>
-      </li>
-    {/each}
-  </ul>
-  <div class="add">
-    {#each available.filter((a) => !formats.includes(a)) as fmt}
-      <button onclick={() => toggle(fmt)}>+ {fmt}</button>
-    {/each}
-  </div>
+    <h2>Format preference</h2>
+    <p class="muted">Downloads try these in order, top first.</p>
+    <ol>
+      {#each formats as fmt, i (fmt)}
+        <li>
+          <span class="fmt">{fmt}</span>
+          <IconButton icon="chevronDown" label="Move {fmt} down" size={32} disabled={i === formats.length - 1} onclick={() => move(i, 1)} />
+          <span class="up"><IconButton icon="chevronDown" label="Move {fmt} up" size={32} disabled={i === 0} onclick={() => move(i, -1)} /></span>
+          <IconButton icon="close" label="Remove {fmt}" size={32} iconSize={18} onclick={() => (formats = formats.filter((f) => f !== fmt))} />
+        </li>
+      {/each}
+    </ol>
+    {#if unused.length}
+      <div class="chips">
+        {#each unused as fmt (fmt)}
+          <button type="button" class="chip" onclick={() => (formats = [...formats, fmt])}>+ {fmt}</button>
+        {/each}
+      </div>
+    {/if}
 
-  <h2>Minimum bitrate (lossy)</h2>
-  <input data-testid="min-bitrate" type="number" bind:value={minBitrate} min="64" step="32" />
+    <h2><label for="min-bitrate">Minimum bitrate for lossy files (kbps)</label></h2>
+    <input
+      id="min-bitrate"
+      class="field"
+      data-testid="min-bitrate"
+      type="number"
+      min="64"
+      step="32"
+      bind:value={minBitrate}
+    />
 
-  <h2>Paths</h2>
-  <p class="muted">Library: {libraryPath}</p>
-  <p class="muted">slskd: {slskdUrl}</p>
+    <h2>Paths</h2>
+    <dl>
+      <dt>Library</dt>
+      <dd>{settings.libraryPath}</dd>
+      <dt>slskd</dt>
+      <dd>{settings.slskdUrl}</dd>
+    </dl>
 
-  <button class="primary" data-testid="save-settings" onclick={save}>Save</button>
-  {#if saved}<span class="muted"> Saved</span>{/if}
+    <div class="actions">
+      <button type="button" class="btn btn-primary" data-testid="save-settings" onclick={save}>Save</button>
+      <button type="button" class="btn btn-ghost" disabled={scanning} onclick={scan}>
+        {scanning ? "Scanning" : "Rescan library"}
+      </button>
+      {#if saved}<span class="ok" role="status">Saved</span>{/if}
+    </div>
+  {/if}
 </section>
 
 <style>
-  h1 {
-    font-size: var(--fs-lg);
-    margin: 0 0 var(--space-3);
+  section {
+    max-width: 640px;
+  }
+  .lead {
+    margin-top: var(--space-2);
   }
   h2 {
-    margin: var(--space-5) 0 var(--space-3);
-    font-size: var(--fs);
-    font-weight: 500;
-    color: var(--muted);
+    margin: var(--space-5) 0 var(--space-2);
+    font-size: var(--fs-md);
   }
-  ul {
+  ol {
     list-style: none;
+    margin: var(--space-2) 0;
     padding: 0;
   }
   li {
-    padding: var(--space-2) 0;
-  }
-  .row {
     display: flex;
-    justify-content: space-between;
-    gap: var(--space-3);
+    align-items: center;
+    gap: var(--space-1);
+    height: 44px;
+    border-bottom: 1px solid var(--line);
   }
-  .add {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
-    margin-top: var(--space-2);
+  .fmt {
+    flex: 1;
+    font-weight: 500;
   }
-  .muted {
+  .up {
+    display: grid;
+    transform: rotate(180deg);
+  }
+  .field {
+    width: 140px;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-1) var(--space-3);
+    margin: 0;
+  }
+  dt {
     color: var(--muted);
-    font-size: var(--fs-sm);
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-5);
+  }
+  .ok {
+    color: var(--ok);
   }
 </style>

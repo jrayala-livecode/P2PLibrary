@@ -1,0 +1,187 @@
+<script lang="ts">
+  import { cached } from "../lib/cache.svelte";
+  import type { AlbumItem, ArtistItem, TrackItem } from "../lib/items";
+  import type { Page } from "../lib/pageLoader";
+  import { clearSearches, recentSearches, rememberSearch } from "../lib/recentSearches";
+  import { formatRoute, type SearchKind } from "../lib/routes";
+  import { artistHref } from "../lib/albumActions";
+  import AlbumCard from "../components/AlbumCard.svelte";
+  import Art from "../components/Art.svelte";
+  import ArtistCard from "../components/ArtistCard.svelte";
+  import Icon from "../components/Icon.svelte";
+  import Shelf from "../components/Shelf.svelte";
+  import SkeletonRow from "../components/SkeletonRow.svelte";
+  import TrackList from "../components/TrackList.svelte";
+
+  const SONG_ROWS = 4;
+
+  let { q }: { q: string } = $props();
+
+  let songs = $state<Page<TrackItem> | null>(null);
+  let albums = $state<Page<AlbumItem> | null>(null);
+  let artists = $state<Page<ArtistItem> | null>(null);
+  let failed = $state(false);
+  let recent = $state(recentSearches());
+
+  $effect(() => {
+    const term = q.trim();
+    songs = albums = artists = null;
+    failed = false;
+    if (!term) return;
+    let stale = false;
+    const load = <T,>(kind: SearchKind, limit: number, set: (page: Page<T>) => void) =>
+      cached<Page<T>>(`/api/search/${kind}?q=${encodeURIComponent(term)}&limit=${limit}`).then(
+        (page) => {
+          if (!stale) set(page);
+        },
+        () => {
+          if (!stale) failed = true;
+        },
+      );
+    void load<ArtistItem>("artists", 12, (p) => (artists = p));
+    void load<TrackItem>("songs", SONG_ROWS + 1, (p) => {
+      songs = p;
+      rememberSearch(term);
+    });
+    void load<AlbumItem>("albums", 12, (p) => (albums = p));
+    return () => (stale = true);
+  });
+
+  const all = (kind: SearchKind) => formatRoute({ name: "search", kind, q: q.trim() });
+  const top = $derived(artists?.items[0] ?? null);
+  const nothing = $derived(
+    songs?.total === 0 && albums?.total === 0 && artists?.total === 0,
+  );
+
+  function forget() {
+    clearSearches();
+    recent = [];
+  }
+</script>
+
+<section data-testid="search-page">
+  {#if !q.trim()}
+    <h1>Explore</h1>
+    <p class="lead">
+      Search the MusicBrainz catalog. Songs you do not own yet are greyed out; playing one
+      downloads it.
+    </p>
+    {#if recent.length}
+      <div class="recent">
+        <h2>Recent searches</h2>
+        <button type="button" class="btn btn-ghost" onclick={forget}>Clear</button>
+      </div>
+      <div class="chips" data-testid="recent-searches">
+        {#each recent as term (term)}
+          <a class="chip" href={formatRoute({ name: "explore", q: term })}>
+            <Icon name="history" size={18} />&nbsp;{term}
+          </a>
+        {/each}
+      </div>
+    {/if}
+  {:else if failed}
+    <div class="empty-state"><h2>Search failed</h2><p>MusicBrainz did not answer. Try again.</p></div>
+  {:else if nothing}
+    <div class="empty-state" data-testid="no-results">
+      <h2>No results for "{q.trim()}"</h2>
+      <p>Check the spelling or try fewer words.</p>
+    </div>
+  {:else}
+    {#if top}
+      <section class="top">
+        <h2>Top result</h2>
+        <a class="top-card" href={artistHref(top)} data-testid="top-result">
+          <Art url={top.imageUrl} label={top.name} icon="person" size={96} round eager />
+          <span>
+            <span class="name">{top.name}</span>
+            <span class="muted">Artist{top.disambiguation ? ` · ${top.disambiguation}` : ""}</span>
+          </span>
+        </a>
+      </section>
+    {/if}
+
+    <section class="block" data-testid="search-songs">
+      <header>
+        <h2>Songs</h2>
+        {#if songs && songs.total > SONG_ROWS}
+          <a class="btn btn-ghost" href={all("songs")} data-testid="show-all-songs">Show all</a>
+        {/if}
+      </header>
+      {#if !songs}
+        {#each { length: SONG_ROWS } as _}<SkeletonRow />{/each}
+      {:else if songs.items.length}
+        <TrackList tracks={songs.items} limit={SONG_ROWS} label="Songs" showAlbum />
+      {:else}
+        <p class="muted">No songs found.</p>
+      {/if}
+    </section>
+
+    {#if albums?.items.length}
+      <Shelf
+        title="Albums"
+        moreHref={albums.total > albums.items.length ? all("albums") : undefined}
+        testid="search-albums"
+      >
+        {#each albums.items as album (album.key)}<AlbumCard {album} />{/each}
+      </Shelf>
+    {/if}
+
+    {#if artists?.items.length}
+      <Shelf
+        title="Artists"
+        moreHref={artists.total > artists.items.length ? all("artists") : undefined}
+        testid="search-artists"
+      >
+        {#each artists.items as artist (artist.artistMbid)}
+          <ArtistCard {artist} testid="artist-result" />
+        {/each}
+      </Shelf>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .lead {
+    max-width: 60ch;
+    margin: var(--space-2) 0 var(--space-5);
+    color: var(--muted);
+  }
+  .recent,
+  .block header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-2);
+  }
+  .recent .btn,
+  .block .btn {
+    height: 32px;
+    font-size: var(--fs-sm);
+  }
+  .block {
+    margin-top: var(--space-5);
+  }
+  .top-card {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+    max-width: 480px;
+    margin-top: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-md);
+    background: var(--bg-highlight);
+    transition: background var(--fade);
+  }
+  .top-card:hover {
+    background: rgba(255, 255, 255, 0.16);
+  }
+  .top-card > span {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+  .name {
+    font-size: var(--fs-lg);
+    font-weight: 700;
+  }
+</style>

@@ -77,6 +77,8 @@
     overflow-y: auto;
     overflow-x: hidden;
     overscroll-behavior: contain;
+    /* The virtual lists place rows themselves; browser scroll anchoring fights them. */
+    overflow-anchor: none;
     scrollbar-gutter: stable;
   }
 </style>

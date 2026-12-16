@@ -1,209 +1,201 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { api } from "../lib/api";
-  import type { CatalogTrack } from "../lib/types";
-  import SongRow from "../components/SongRow.svelte";
-  import CoverArt from "../components/CoverArt.svelte";
+  import { untrack } from "svelte";
+  import { shuffleLibrary } from "../lib/albumActions";
+  import { plural } from "../lib/format";
+  import type { AlbumItem, TrackItem } from "../lib/items";
+  import { sourceFor } from "../lib/pagedSource.svelte";
+  import { router } from "../lib/router.svelte";
+  import { DEFAULT_SORT, LIBRARY_TABS, type LibraryTab, type Route } from "../lib/routes";
+  import AlbumCard from "../components/AlbumCard.svelte";
+  import Chip from "../components/Chip.svelte";
+  import Icon from "../components/Icon.svelte";
+  import VirtualGrid from "../components/VirtualGrid.svelte";
+  import VirtualTrackList from "../components/VirtualTrackList.svelte";
+  import LibraryArtists from "./LibraryArtists.svelte";
+  import LibraryPlaylists from "./LibraryPlaylists.svelte";
 
-  let {
-    onPlay,
-    onAdd,
-    onArtist,
-    onPlaylist,
-  }: {
-    onPlay: (t: CatalogTrack) => void;
-    onAdd: (t: CatalogTrack) => void;
-    onArtist: (id: string) => void;
-    onPlaylist: (id: string) => void;
-  } = $props();
+  type LibraryRoute = Extract<Route, { name: "library" }>;
 
-  type Tab = "playlists" | "songs" | "albums" | "artists";
-  let tab = $state<Tab>("playlists");
-  let tracks = $state<CatalogTrack[]>([]);
-  let playlists = $state<Array<{ id: string; name: string; trackCount: number }>>([]);
-  let newName = $state("");
+  const FILTER_DEBOUNCE_MS = 250;
+  const TAB_LABEL: Record<LibraryTab, string> = {
+    playlists: "Playlists",
+    songs: "Songs",
+    albums: "Albums",
+    artists: "Artists",
+  };
+  const SORTS: Partial<Record<LibraryTab, Array<[string, string]>>> = {
+    songs: [
+      ["added", "Recently added"],
+      ["title", "Title"],
+      ["artist", "Artist"],
+      ["album", "Album"],
+    ],
+    albums: [
+      ["added", "Recently added"],
+      ["title", "Title"],
+      ["artist", "Artist"],
+    ],
+  };
 
-  async function load() {
-    tracks = await api("/api/library");
-    playlists = await api("/api/playlists");
-  }
+  let { route }: { route: LibraryRoute } = $props();
 
-  onMount(load);
+  let filter = $state(untrack(() => route.q));
+  let timer: ReturnType<typeof setTimeout> | undefined;
 
-  let albums = $derived(
-    Object.values(
-      tracks.reduce(
-        (acc, t) => {
-          const key = `${t.artistName}|||${t.releaseMbid || t.title}`;
-          if (!acc[key]) {
-            acc[key] = {
-              title: t.title,
-              artist: t.artistName,
-              coverUrl: t.coverUrl,
-              count: 0,
-            };
-          }
-          acc[key].count += 1;
-          return acc;
-        },
-        {} as Record<string, { title: string; artist: string; coverUrl?: string | null; count: number }>,
-      ),
-    ),
+  const sorts = $derived(SORTS[route.tab]);
+  const sort = $derived(sorts?.some(([id]) => id === route.sort) ? route.sort : DEFAULT_SORT);
+  const query = $derived(
+    `?sort=${sort}${route.q ? `&q=${encodeURIComponent(route.q)}` : ""}`,
   );
-
-  let artists = $derived(
-    Object.values(
-      tracks.reduce(
-        (acc, t) => {
-          const key = t.artistMbid || t.artistName;
-          if (!acc[key]) acc[key] = { name: t.artistName, mbid: t.artistMbid, count: 0 };
-          acc[key].count += 1;
-          return acc;
-        },
-        {} as Record<string, { name: string; mbid?: string | null; count: number }>,
-      ),
-    ),
+  const songs = $derived(
+    route.tab === "songs" ? sourceFor<TrackItem>(`/api/library/tracks${query}`) : null,
   );
+  const albums = $derived(
+    route.tab === "albums" ? sourceFor<AlbumItem>(`/api/library/albums${query}`) : null,
+  );
+  const total = $derived((songs ?? albums)?.total ?? null);
 
-  async function createPlaylist() {
-    const pl = await api<{ id: string }>("/api/playlists", {
-      method: "POST",
-      body: JSON.stringify({ name: newName || "New playlist" }),
-    });
-    newName = "";
-    await load();
-    onPlaylist(pl.id);
+  const go = (patch: Partial<LibraryRoute>) => router.replace({ ...route, ...patch });
+
+  function onFilter() {
+    clearTimeout(timer);
+    timer = setTimeout(() => go({ q: filter.trim() }), FILTER_DEBOUNCE_MS);
   }
 </script>
 
-<section data-testid="library-page" class="library">
+<section data-testid="library-page">
   <h1>Library</h1>
-  <div class="tabs" role="tablist">
-    <button type="button" class:active={tab === "playlists"} onclick={() => (tab = "playlists")}
-      >Playlists</button
-    >
-    <button type="button" class:active={tab === "songs"} onclick={() => (tab = "songs")}>Songs</button>
-    <button type="button" class:active={tab === "albums"} onclick={() => (tab = "albums")}>Albums</button>
-    <button type="button" class:active={tab === "artists"} onclick={() => (tab = "artists")}
-      >Artists</button
-    >
+
+  <div class="bar">
+    <div class="chips" role="group" aria-label="Library section">
+      {#each LIBRARY_TABS as tab (tab)}
+        <Chip selected={tab === route.tab} onclick={() => go({ tab, sort: DEFAULT_SORT })}>
+          {TAB_LABEL[tab]}
+        </Chip>
+      {/each}
+    </div>
+    <div class="tools">
+      <label class="filter">
+        <Icon name="search" size={18} />
+        <input
+          type="search"
+          placeholder="Filter {TAB_LABEL[route.tab].toLowerCase()}"
+          aria-label="Filter {TAB_LABEL[route.tab].toLowerCase()}"
+          data-testid="library-filter"
+          bind:value={filter}
+          oninput={onFilter}
+        />
+      </label>
+      {#if sorts}
+        <label class="sort">
+          <Icon name="sort" size={18} />
+          <span class="sr-only">Sort by</span>
+          <select
+            data-testid="library-sort"
+            value={sort}
+            onchange={(e) => go({ sort: e.currentTarget.value })}
+          >
+            {#each sorts as [id, label] (id)}<option value={id}>{label}</option>{/each}
+          </select>
+        </label>
+      {/if}
+    </div>
   </div>
 
-  {#if tab === "playlists"}
-    <div class="create">
-      <input type="text" placeholder="New playlist" bind:value={newName} data-testid="new-playlist-name" />
-      <button type="button" class="primary" data-testid="create-playlist" onclick={createPlaylist}
-        >Create</button
-      >
-    </div>
-    <div class="grid">
-      {#each playlists as p}
-        <button type="button" class="pcard" data-testid="playlist-card" onclick={() => onPlaylist(p.id)}>
-          <div class="pcover">{p.name.slice(0, 1)}</div>
-          <div class="title">{p.name}</div>
-          <div class="sub">{p.trackCount} songs</div>
-        </button>
-      {/each}
-    </div>
-  {:else if tab === "songs"}
-    <ul class="list">
-      {#each tracks as t, i}
-        <SongRow track={t} index={i + 1} onPlay={onPlay} onAdd={onAdd} onArtist={onArtist} />
-      {/each}
-    </ul>
-  {:else if tab === "albums"}
-    <div class="grid">
-      {#each albums as a}
-        <div class="pcard">
-          <CoverArt url={a.coverUrl} label={a.title} size="lg" availability="owned" />
-          <div class="title">{a.title}</div>
-          <div class="sub">{a.artist} · {a.count}</div>
-        </div>
-      {/each}
-    </div>
+  {#snippet none()}
+    {route.q ? `Nothing matches "${route.q}".` : "Nothing here yet. Play something from Explore."}
+  {/snippet}
+
+  {#if route.tab === "playlists"}
+    <LibraryPlaylists q={route.q} />
+  {:else if route.tab === "artists"}
+    <LibraryArtists q={route.q} />
   {:else}
-    <div class="grid">
-      {#each artists as a}
-        <button
-          type="button"
-          class="pcard center"
-          onclick={() => a.mbid && onArtist(a.mbid)}
-          disabled={!a.mbid}
-        >
-          <CoverArt url={null} label={a.name} size="md" round availability="owned" />
-          <div class="title">{a.name}</div>
-          <div class="sub">{a.count} songs</div>
+    <div class="summary">
+      <span class="muted" data-testid="library-count">
+        {total == null ? "Loading" : plural(total, route.tab === "songs" ? "song" : "album")}
+      </span>
+      {#if route.tab === "songs" && total}
+        <button type="button" class="btn btn-ghost" data-testid="shuffle-all" onclick={shuffleLibrary}>
+          <Icon name="shuffle" size={18} /> Shuffle
         </button>
-      {/each}
+      {/if}
     </div>
+    {#if songs}
+      {#key songs}
+        <VirtualTrackList source={songs} label="Songs" empty={none} />
+      {/key}
+    {:else if albums}
+      {#key albums}
+        <VirtualGrid source={albums} label="Albums" empty={none}>
+          {#snippet card(album)}<AlbumCard {album} />{/snippet}
+        </VirtualGrid>
+      {/key}
+    {/if}
   {/if}
 </section>
 
 <style>
-  h1 {
-    margin: 0 0 var(--space-4);
-    font-size: var(--fs-xl);
-    font-weight: 700;
+  .bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin: var(--space-3) 0;
   }
-  .tabs {
+  .tools {
     display: flex;
     gap: var(--space-2);
-    margin-bottom: var(--space-4);
-    flex-wrap: wrap;
   }
-  .tabs button {
-    border-radius: var(--radius);
-    border: 1px solid var(--line);
+  .filter,
+  .sort {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: 36px;
+    padding: 0 12px;
+    border-radius: var(--radius-md);
+    background: var(--bg-highlight);
     color: var(--muted);
   }
-  .tabs button.active {
-    background: var(--ink);
-    color: #111;
-    border-color: var(--ink);
+  .filter:focus-within,
+  .sort:focus-within {
+    outline: 2px solid #fff;
   }
-  .create {
+  .filter input {
+    width: 180px;
+    color: var(--ink);
+  }
+  select {
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    outline: none;
+  }
+  option {
+    background: #212121;
+  }
+  .summary {
     display: flex;
-    gap: var(--space-2);
-    margin-bottom: var(--space-4);
-  }
-  .create input {
-    background: var(--bg-elevated);
-    border-radius: var(--radius-sm);
-    padding: 0.65rem 0.9rem;
-    max-width: 16rem;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-    gap: var(--space-4);
-  }
-  .pcard {
-    text-align: left;
-    padding: 0;
-  }
-  .pcover {
-    aspect-ratio: 1;
-    border-radius: 8px;
-    background: linear-gradient(145deg, #333, #151515);
-    display: grid;
-    place-items: center;
-    font-size: 2rem;
-    font-weight: 700;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 36px;
     margin-bottom: var(--space-2);
   }
-  .title {
-    font-weight: 500;
-  }
-  .sub {
-    color: var(--muted);
+  .summary .btn {
+    height: 32px;
     font-size: var(--fs-sm);
   }
-  .center {
-    text-align: center;
-  }
-  .list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  @media (max-width: 767px) {
+    .tools {
+      width: 100%;
+    }
+    .filter {
+      flex: 1;
+    }
+    .filter input {
+      width: 100%;
+    }
   }
 </style>

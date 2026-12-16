@@ -4,7 +4,7 @@ const TTL_MS = 60_000;
 
 let epoch = $state(0);
 const entries = new Map<string, { at: number; promise: Promise<unknown> }>();
-const droppers = new Set<(prefix: string) => void>();
+const reloaders = new Set<(prefix: string) => void>();
 
 /** Read inside an effect or derived to re-run it after an invalidation. */
 export const cacheEpoch = () => epoch;
@@ -19,15 +19,19 @@ export function cached<T>(url: string): Promise<T> {
   return promise;
 }
 
-export function onInvalidate(drop: (prefix: string) => void) {
-  droppers.add(drop);
+/** Registers a store that refreshes its own data when a URL prefix is invalidated. */
+export function onInvalidate(reload: (prefix: string) => void) {
+  reloaders.add(reload);
 }
 
-/** Drops everything cached under a URL prefix and wakes the views that read it. */
+/**
+ * Marks everything under a URL prefix as out of date. Views keep what they show and
+ * swap in the fresh data when it arrives, so nothing collapses or jumps.
+ */
 export function invalidate(...prefixes: string[]) {
   for (const prefix of prefixes) {
     for (const url of [...entries.keys()]) if (url.startsWith(prefix)) entries.delete(url);
-    for (const drop of droppers) drop(prefix);
+    for (const reload of reloaders) reload(prefix);
   }
   epoch += 1;
 }

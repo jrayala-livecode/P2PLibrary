@@ -3,7 +3,6 @@ import type { AppServices } from "../app.js";
 import { registerArtRoutes } from "./routes/art.js";
 import { registerCatalogRoutes } from "./routes/catalog.js";
 import { registerHomeRoutes } from "./routes/home.js";
-import { registerLegacyRoutes } from "./routes/legacy.js";
 import { registerLibraryRoutes } from "./routes/library.js";
 import { registerPlaybackRoutes } from "./routes/playback.js";
 import { registerPlaylistRoutes } from "./routes/playlists.js";
@@ -14,7 +13,6 @@ import { registerSystemRoutes } from "./routes/system.js";
 /** The one place where route modules are attached to the app. */
 export function registerRoutes(app: Hono, s: AppServices) {
   registerSystemRoutes(app, s);
-  registerLegacyRoutes(app, s);
   registerArtRoutes(app, s);
   registerSearchRoutes(app, s);
   registerCatalogRoutes(app, s);

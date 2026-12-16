@@ -1,126 +1,120 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { api } from "../lib/api";
-  import type { CatalogTrack } from "../lib/types";
-  import CoverArt from "../components/CoverArt.svelte";
-  import SongRow from "../components/SongRow.svelte";
+  import { albumDetailUrl } from "../lib/albumActions";
+  import { cached, cacheEpoch } from "../lib/cache.svelte";
+  import { downloads } from "../lib/downloads.svelte";
+  import { longDuration, plural } from "../lib/format";
+  import type { AlbumDetail } from "../lib/items";
+  import { playback } from "../lib/playback.svelte";
+  import { formatRoute, type AlbumSource } from "../lib/routes";
+  import { downloadRelease } from "../lib/trackActions";
+  import Icon from "../components/Icon.svelte";
+  import PageHeader from "../components/PageHeader.svelte";
+  import SkeletonRow from "../components/SkeletonRow.svelte";
+  import TrackList from "../components/TrackList.svelte";
 
-  let {
-    id,
-    onBack,
-    onPlay,
-    onAdd,
-    onArtist,
-  }: {
-    id: string;
-    onBack: () => void;
-    onPlay: (t: CatalogTrack) => void;
-    onAdd: (t: CatalogTrack) => void;
-    onArtist: (id: string) => void;
-  } = $props();
+  let { id, source }: { id: string; source: AlbumSource } = $props();
 
-  let title = $state("");
-  let artistName = $state("");
-  let artistMbid = $state<string | null>(null);
-  let coverUrl = $state<string | null>(null);
-  let ownedCount = $state(0);
-  let trackCount = $state(0);
-  let tracks = $state<CatalogTrack[]>([]);
+  let album = $state<AlbumDetail | null>(null);
+  let failed = $state(false);
 
-  onMount(async () => {
+  /** A release the catalog does not know may still exist as files in the library. */
+  async function fetchAlbum(): Promise<AlbumDetail> {
     try {
-      const release = await api<{
-        title: string;
-        artistName: string;
-        artistMbid?: string | null;
-        coverUrl: string | null;
-        ownedCount: number;
-        trackCount: number;
-        tracks: CatalogTrack[];
-      }>(`/api/releases/${id}`);
-      title = release.title;
-      artistName = release.artistName;
-      artistMbid = release.artistMbid ?? null;
-      coverUrl = release.coverUrl;
-      ownedCount = release.ownedCount;
-      trackCount = release.trackCount;
-      tracks = release.tracks;
-    } catch {
-      title = "Release unavailable";
+      return await cached<AlbumDetail>(albumDetailUrl(id, source));
+    } catch (err) {
+      if (source !== "release") throw err;
+      return cached<AlbumDetail>(albumDetailUrl(id, "library"));
     }
+  }
+
+  $effect(() => {
+    cacheEpoch();
+    let stale = false;
+    fetchAlbum().then(
+      (data) => {
+        if (!stale) album = data;
+      },
+      () => {
+        if (!stale) failed = true;
+      },
+    );
+    return () => (stale = true);
   });
+
+  const tracks = $derived(album?.tracks ?? []);
+  const owned = $derived(
+    tracks.filter((t) => downloads.stateOf(t).availability === "owned").length,
+  );
+  const seconds = $derived(tracks.reduce((sum, t) => sum + (t.durationSec ?? 0), 0));
+  const shuffle = () =>
+    playback.playTracks(tracks, Math.floor(Math.random() * tracks.length), { shuffle: true });
 </script>
 
-<section data-testid="album-page" class="album">
-  <button type="button" class="back" onclick={onBack}>← Back</button>
-  <header class="hero">
-    <CoverArt url={coverUrl} label={title} size="xl" availability="owned" />
-    <div>
-      <div class="eyebrow">Album</div>
-      <h1>{title}</h1>
-      <p class="muted">
-        {#if artistMbid}
-          <button type="button" class="link" onclick={() => onArtist(artistMbid!)}>{artistName}</button>
+<section data-testid="album-page">
+  {#if failed}
+    <div class="empty-state"><h2>Album not found</h2><p>It is not in the catalog or your library.</p></div>
+  {:else if !album}
+    <div class="skeleton head"></div>
+    {#each { length: 6 } as _}<SkeletonRow />{/each}
+  {:else}
+    <PageHeader kind="Album" title={album.title} imageUrl={album.coverUrl}>
+      {#snippet meta()}
+        {#if album!.artistMbid}
+          <a class="link artist" href={formatRoute({ name: "artist", id: album!.artistMbid })}
+            >{album!.artistName}</a
+          >
         {:else}
-          {artistName}
+          <span class="artist">{album!.artistName}</span>
         {/if}
-        · {ownedCount} of {trackCount} in library
-      </p>
-      {#if tracks[0]}
-        <button type="button" class="primary" onclick={() => onPlay(tracks[0])}>Play</button>
-      {/if}
-    </div>
-  </header>
-
-  <ul class="list">
-    {#each tracks as t, i}
-      <SongRow track={t} index={i + 1} onPlay={onPlay} onAdd={onAdd} onArtist={onArtist} />
-    {/each}
-  </ul>
+        {#if album!.year}· {album!.year}{/if}
+        · {plural(tracks.length, "song")}
+        {#if seconds}· {longDuration(seconds)}{/if}
+        {#if owned < tracks.length}
+          <span data-testid="album-owned">· {owned} of {tracks.length} in library</span>
+        {/if}
+      {/snippet}
+      {#snippet actions()}
+        <button
+          type="button"
+          class="btn btn-primary"
+          data-testid="album-play"
+          onclick={() => playback.playTracks(tracks)}
+        >
+          <Icon name="play" size={20} /> Play
+        </button>
+        <button type="button" class="btn btn-ghost" data-testid="album-shuffle" onclick={shuffle}>
+          <Icon name="shuffle" size={20} /> Shuffle
+        </button>
+        {#if owned < tracks.length && album!.releaseMbid}
+          <button
+            type="button"
+            class="btn btn-ghost"
+            data-testid="download-album"
+            onclick={() => downloadRelease(album!.releaseMbid!)}
+          >
+            <Icon name="download" size={20} /> Download missing
+          </button>
+        {/if}
+        {#if source === "library" && album!.releaseMbid}
+          <a
+            class="btn btn-ghost"
+            href={formatRoute({ name: "album", id: album!.releaseMbid, source: "release" })}
+            >Full album</a
+          >
+        {/if}
+      {/snippet}
+    </PageHeader>
+    <TrackList {tracks} label="Songs on {album.title}" numbered />
+  {/if}
 </section>
 
 <style>
-  .back {
-    color: var(--muted);
-    padding: 0;
-    margin-bottom: var(--space-3);
+  .head {
+    height: 224px;
+    margin: var(--space-3) 0 var(--space-5);
   }
-  .hero {
-    display: flex;
-    gap: var(--space-4);
-    align-items: end;
-    margin-bottom: var(--space-5);
-  }
-  .eyebrow {
-    color: var(--muted);
-    font-size: var(--fs-sm);
-    text-transform: uppercase;
-  }
-  h1 {
-    margin: 0.2rem 0;
-    font-size: clamp(1.8rem, 5vw, 3rem);
-    font-weight: 800;
-  }
-  .muted {
-    color: var(--muted);
-  }
-  .link {
-    padding: 0;
-    color: var(--muted);
-  }
-  .link:hover {
+  .artist {
     color: var(--ink);
-    text-decoration: underline;
-  }
-  .list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-  }
-  @media (max-width: 700px) {
-    .hero {
-      flex-direction: column;
-      align-items: start;
-    }
+    font-weight: 500;
   }
 </style>

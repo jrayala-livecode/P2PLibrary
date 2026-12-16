@@ -35,9 +35,13 @@
 
   const active = $derived(sectionOf(router.route));
 
+  /** A search with a query is one level below the Explore root; the other sections have one level. */
+  const atRoot = (route: Route, item: Item) =>
+    route.name === item.to.name && !(route.name === "explore" && route.q);
+
   /** A second click on the section you are already at the root of scrolls it to the top. */
   function onClick(e: MouseEvent, item: Item) {
-    if (router.route.name !== item.to.name) return;
+    if (!atRoot(router.route, item)) return;
     e.preventDefault();
     scrollToTop();
   }

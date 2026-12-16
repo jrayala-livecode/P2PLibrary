@@ -26,6 +26,8 @@ export class PageLoader<T> {
   private inFlight = new Set<number>();
   private pending: number[] = [];
   private failedAt = new Map<number, number>();
+  private stale = new Set<number>();
+  private generation = 0;
 
   constructor(
     private readonly fetchPage: FetchPage<T>,
@@ -69,8 +71,16 @@ export class PageLoader<T> {
     return out;
   }
 
+  /** Fetches every loaded page again; rows keep showing the old data until the new arrives. */
+  reload() {
+    this.generation += 1;
+    this.stale = new Set(this.pages.keys());
+    this.pending = [...this.stale].filter((page) => !this.inFlight.has(page));
+    this.pump();
+  }
+
   private request(page: number) {
-    if (this.pages.has(page) || this.inFlight.has(page)) return;
+    if ((this.pages.has(page) && !this.stale.has(page)) || this.inFlight.has(page)) return;
     const failed = this.failedAt.get(page);
     if (failed != null && this.now() - failed < this.retryAfterMs) return;
     this.pending = [page, ...this.pending.filter((p) => p !== page)].slice(0, this.maxPending);
@@ -80,10 +90,14 @@ export class PageLoader<T> {
   private pump() {
     while (this.inFlight.size < this.maxInFlight && this.pending.length > 0) {
       const page = this.pending.shift()!;
+      const generation = this.generation;
       this.inFlight.add(page);
       this.fetchPage(page * this.pageSize, this.pageSize)
         .then((res) => {
           this.pages.set(page, res.items);
+          // An answer that was already on its way when `reload` ran may predate the change.
+          if (generation === this.generation) this.stale.delete(page);
+          else this.pending.push(page);
           this.total = Math.min(res.total, this.maxTotal);
           this.failedAt.delete(page);
           this.error = null;

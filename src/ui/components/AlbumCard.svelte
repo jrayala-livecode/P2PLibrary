@@ -1,55 +1,28 @@
 <script lang="ts">
-  import type { CatalogAlbum } from "../lib/types";
-  import CoverArt from "./CoverArt.svelte";
+  import { albumHref, playAlbum } from "../lib/albumActions";
+  import type { AlbumItem } from "../lib/items";
+  import MediaCard from "./MediaCard.svelte";
 
-  let {
-    album,
-    onOpen,
-  }: {
-    album: CatalogAlbum;
-    onOpen: (id: string) => void;
-  } = $props();
+  let { album, showArtist = true }: { album: AlbumItem; showArtist?: boolean } = $props();
 
-  const id = $derived((album as { key?: string }).key || album.releaseMbid || album.releaseGroupMbid);
+  const subtitle = $derived(
+    [album.primaryType, showArtist ? album.artistName : null, album.year]
+      .filter(Boolean)
+      .join(" · "),
+  );
+  /** Only catalog albums need the note; in the library everything is owned. */
+  const badge = $derived(
+    album.kind === "release-group" && album.ownedCount > 0 ? `${album.ownedCount} in library` : "",
+  );
 </script>
 
-<button
-  type="button"
-  class="card"
-  data-availability={album.availability}
-  onclick={() => onOpen(id)}
->
-  <CoverArt
-    url={album.coverUrl}
-    label={album.title}
-    size="lg"
-    availability={album.availability === "missing" ? "missing" : "owned"}
-  />
-  <div class="title">{album.title}</div>
-  <div class="sub">{album.artistName}</div>
-  {#if album.trackCount}
-    <div class="sub">{album.ownedCount ?? 0}/{album.trackCount}</div>
-  {/if}
-</button>
-
-<style>
-  .card {
-    width: 10.5rem;
-    text-align: left;
-    padding: 0;
-  }
-  .title {
-    margin-top: var(--space-2);
-    font-weight: 500;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .sub {
-    color: var(--muted);
-    font-size: var(--fs-sm);
-  }
-  .card[data-availability="missing"] .title {
-    color: var(--muted-deep);
-  }
-</style>
+<MediaCard
+  href={albumHref(album)}
+  title={album.title}
+  {subtitle}
+  imageUrl={album.coverUrl}
+  {badge}
+  icon="album"
+  testid="album-card"
+  onPlay={() => playAlbum(album)}
+/>

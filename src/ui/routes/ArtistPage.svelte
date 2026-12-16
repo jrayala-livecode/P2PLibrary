@@ -1,148 +1,217 @@
 <script lang="ts">
-  import { onMount } from "svelte";
-  import { api } from "../lib/api";
-  import type { CatalogAlbum, CatalogArtist, CatalogTrack } from "../lib/types";
-  import CoverArt from "../components/CoverArt.svelte";
-  import SongRow from "../components/SongRow.svelte";
+  import { cached } from "../lib/cache.svelte";
+  import type { AlbumItem, ArtistItem, TrackItem } from "../lib/items";
+  import { playback } from "../lib/playback.svelte";
   import AlbumCard from "../components/AlbumCard.svelte";
+  import Art from "../components/Art.svelte";
   import ArtistCard from "../components/ArtistCard.svelte";
+  import Icon from "../components/Icon.svelte";
   import Shelf from "../components/Shelf.svelte";
+  import SkeletonRow from "../components/SkeletonRow.svelte";
+  import TrackList from "../components/TrackList.svelte";
 
-  let {
-    id,
-    onAlbum,
-    onArtist,
-    onBack,
-    onPlay,
-    onAdd,
-  }: {
-    id: string;
-    onAlbum: (id: string) => void;
-    onArtist: (id: string) => void;
-    onBack: () => void;
-    onPlay: (t: CatalogTrack) => void;
-    onAdd: (t: CatalogTrack) => void;
-  } = $props();
+  type Artist = {
+    artistMbid: string;
+    name: string;
+    imageUrl: string | null;
+    bio: { text: string; source: string } | null;
+    topTracks: TrackItem[];
+    albums: AlbumItem[];
+    suggestedArtists: ArtistItem[];
+  };
 
-  let name = $state("");
-  let imageUrl = $state<string | null>(null);
-  let bio = $state<string | null>(null);
-  let bioOpen = $state(false);
-  let topTracks = $state<CatalogTrack[]>([]);
-  let albums = $state<CatalogAlbum[]>([]);
-  let suggested = $state<CatalogArtist[]>([]);
+  const TOP_ROWS = 5;
 
-  onMount(async () => {
-    const a = await api<{
-      name: string;
-      imageUrl: string | null;
-      bio: { text: string } | null;
-      topTracks: CatalogTrack[];
-      albums: CatalogAlbum[];
-      suggestedArtists: CatalogArtist[];
-    }>(`/api/artists/${id}`);
-    name = a.name;
-    imageUrl = a.imageUrl;
-    bio = a.bio?.text ?? null;
-    topTracks = a.topTracks;
-    albums = a.albums;
-    suggested = a.suggestedArtists;
+  let { id }: { id: string } = $props();
+
+  let artist = $state<Artist | null>(null);
+  let failed = $state(false);
+  let allSongs = $state(false);
+  let fullBio = $state(false);
+
+  $effect(() => {
+    artist = null;
+    failed = false;
+    let stale = false;
+    cached<Artist>(`/api/artists/${encodeURIComponent(id)}`).then(
+      (data) => {
+        if (!stale) artist = data;
+      },
+      () => {
+        if (!stale) failed = true;
+      },
+    );
+    return () => (stale = true);
   });
+
+  const shuffle = () =>
+    artist &&
+    playback.playTracks(artist.topTracks, Math.floor(Math.random() * artist.topTracks.length), {
+      shuffle: true,
+    });
 </script>
 
-<section data-testid="artist-page" class="artist">
-  <button type="button" class="back" onclick={onBack}>← Back</button>
-  <header class="hero">
-    <CoverArt url={imageUrl} label={name} size="lg" round availability="owned" />
-    <div>
-      <div class="eyebrow">Artist</div>
-      <h1>{name || "Artist"}</h1>
-      {#if bio}
-        <p class="bio">
-          {bioOpen ? bio : bio.slice(0, 220)}{!bioOpen && bio.length > 220 ? "…" : ""}
-          {#if bio.length > 220}
-            <button type="button" class="more" onclick={() => (bioOpen = !bioOpen)}
-              >{bioOpen ? "Show less" : "Show more"}</button
+<section data-testid="artist-page">
+  {#if failed}
+    <div class="empty-state"><h2>Could not load this artist</h2><p>MusicBrainz did not answer.</p></div>
+  {:else if !artist}
+    <div class="hero"><div class="skeleton name"></div></div>
+    {#each { length: TOP_ROWS } as _}<SkeletonRow />{/each}
+  {:else}
+    <header class="hero">
+      {#if artist.imageUrl}
+        <div class="bg" style:background-image="url({artist.imageUrl})"></div>
+      {/if}
+      <div class="who">
+        <Art url={artist.imageUrl} label={artist.name} icon="person" size={160} round eager />
+        <div>
+          <p class="kind">Artist</p>
+          <h1 data-testid="artist-name">{artist.name}</h1>
+          <div class="actions">
+            <button
+              type="button"
+              class="btn btn-primary"
+              data-testid="artist-play"
+              disabled={artist.topTracks.length === 0}
+              onclick={() => playback.playTracks(artist!.topTracks)}
             >
+              <Icon name="play" size={20} /> Play
+            </button>
+            <button
+              type="button"
+              class="btn btn-ghost"
+              disabled={artist.topTracks.length === 0}
+              onclick={shuffle}
+            >
+              <Icon name="shuffle" size={20} /> Shuffle
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    {#if artist.topTracks.length}
+      <section class="block">
+        <header>
+          <h2>Songs</h2>
+          {#if artist.topTracks.length > TOP_ROWS}
+            <button type="button" class="btn btn-ghost" onclick={() => (allSongs = !allSongs)}>
+              {allSongs ? "Show less" : "Show all"}
+            </button>
           {/if}
-        </p>
-      {/if}
-      {#if topTracks[0]}
-        <button type="button" class="primary" onclick={() => onPlay(topTracks[0])}>Play</button>
-      {/if}
-    </div>
-  </header>
+        </header>
+        <TrackList
+          tracks={artist.topTracks}
+          limit={allSongs ? undefined : TOP_ROWS}
+          label="Songs by {artist.name}"
+          showAlbum
+        />
+      </section>
+    {/if}
 
-  {#if topTracks.length}
-    <h2>Popular</h2>
-    <ul class="list">
-      {#each topTracks as t, i}
-        <SongRow track={t} index={i + 1} onPlay={onPlay} onAdd={onAdd} onArtist={onArtist} />
-      {/each}
-    </ul>
-  {/if}
+    {#if artist.albums.length}
+      <Shelf title="Albums" testid="artist-albums">
+        {#each artist.albums as album (album.key)}<AlbumCard {album} showArtist={false} />{/each}
+      </Shelf>
+    {/if}
 
-  {#if albums.length}
-    <Shelf title="Albums">
-      {#each albums as a}
-        <AlbumCard album={a} onOpen={onAlbum} />
-      {/each}
-    </Shelf>
-  {/if}
+    {#if artist.bio}
+      <section class="block about">
+        <h2>About</h2>
+        <p class:clamp={!fullBio}>{artist.bio.text}</p>
+        {#if artist.bio.text.length > 320}
+          <button type="button" class="btn btn-ghost" onclick={() => (fullBio = !fullBio)}>
+            {fullBio ? "Less" : "More"}
+          </button>
+        {/if}
+      </section>
+    {/if}
 
-  {#if suggested.length}
-    <Shelf title="Fans also like">
-      {#each suggested as a}
-        <ArtistCard artist={a} onOpen={onArtist} />
-      {/each}
-    </Shelf>
+    {#if artist.suggestedArtists.length}
+      <Shelf title="Fans also like" testid="artist-suggested">
+        {#each artist.suggestedArtists as other (other.artistMbid)}<ArtistCard artist={other} />{/each}
+      </Shelf>
+    {/if}
   {/if}
 </section>
 
 <style>
-  .back {
-    color: var(--muted);
-    padding: 0;
-    margin-bottom: var(--space-3);
-  }
   .hero {
+    position: relative;
     display: flex;
-    gap: var(--space-4);
-    align-items: end;
-    margin-bottom: var(--space-5);
+    align-items: flex-end;
+    min-height: 280px;
+    margin: calc(-1 * var(--space-3)) calc(-1 * var(--page-pad)) 0;
+    padding: var(--space-5) var(--page-pad);
+    overflow: hidden;
   }
-  .eyebrow {
-    color: var(--muted);
-    font-size: var(--fs-sm);
-    text-transform: uppercase;
+  .bg {
+    position: absolute;
+    inset: -40px;
+    background-size: cover;
+    background-position: center 25%;
+    filter: blur(40px) brightness(0.45);
+    mask-image: linear-gradient(#000 40%, transparent);
+  }
+  .who {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: var(--space-5);
+    min-width: 0;
+  }
+  .kind {
+    color: #d0d0d0;
+    font-weight: 500;
   }
   h1 {
-    margin: 0.2rem 0 var(--space-2);
-    font-size: clamp(2rem, 6vw, 3.5rem);
-    font-weight: 800;
-    letter-spacing: -0.04em;
+    font-size: clamp(var(--fs-xl), 5vw, var(--fs-hero));
+    line-height: 1.1;
+    overflow-wrap: anywhere;
   }
-  .bio {
-    color: var(--muted);
-    max-width: 40rem;
+  .name {
+    width: 320px;
+    height: 48px;
   }
-  .more {
-    color: var(--ink);
-    padding: 0;
-    margin-left: 0.35rem;
+  .actions {
+    display: flex;
+    gap: var(--space-2);
+    margin-top: var(--space-3);
   }
-  h2 {
-    margin: var(--space-5) 0 var(--space-3);
+  .block {
+    margin-top: var(--space-5);
   }
-  .list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
+  .block header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--space-2);
   }
-  @media (max-width: 700px) {
-    .hero {
+  .block .btn {
+    height: 32px;
+    font-size: var(--fs-sm);
+  }
+  .about p {
+    max-width: 72ch;
+    margin: var(--space-2) 0;
+    color: #d0d0d0;
+    white-space: pre-line;
+  }
+  .clamp {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  @media (max-width: 767px) {
+    .who {
       flex-direction: column;
-      align-items: start;
+      align-items: flex-start;
+      gap: var(--space-3);
+    }
+    .who :global(.art) {
+      width: 112px !important;
     }
   }
 </style>

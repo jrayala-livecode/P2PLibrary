@@ -6,7 +6,8 @@
   import { watchStartMargin } from "../lib/startMargin";
 
   const GAP = 24;
-  const TEXT_PX = 64;
+  /** Room under the artwork for a two-line title and one line of detail. */
+  const TEXT_PX = 72;
 
   let {
     source,
@@ -28,11 +29,18 @@
   let host = $state<HTMLElement>();
   let width = $state(0);
   let margin = $state(0);
+  let list = $state<ReturnType<typeof Virtualizer>>();
 
   const total = $derived(source.total);
   const cols = $derived(Math.max(2, Math.floor((width + GAP) / (minCard + GAP))));
   const rows = $derived(Array.from({ length: Math.ceil((total ?? 0) / cols) }, (_, i) => i));
-  const rowPx = $derived((width - GAP * (cols - 1)) / cols + TEXT_PX + GAP);
+  /** Every row gets exactly this height, so the list never has to correct its scroll offset. */
+  const rowPx = $derived(Math.ceil((width - GAP * (cols - 1)) / cols) + TEXT_PX + GAP);
+
+  /** Scrolls the row holding item `index` to the top of the pane. */
+  export function scrollToItem(index: number) {
+    list?.scrollToIndex(Math.floor(index / cols), { align: "start" });
+  }
 
   $effect(() => {
     if (!host || !pane.el) return;
@@ -63,6 +71,7 @@
   {:else if pane.el && width > 0}
     {#key cols}
       <Virtualizer
+        bind:this={list}
         data={rows}
         getKey={(r) => r}
         scrollRef={pane.el}
@@ -71,7 +80,7 @@
         itemProps={() => ({ role: "presentation" })}
       >
         {#snippet children(r)}
-          <div class="row" role="presentation">
+          <div class="row" role="presentation" style:height="{rowPx}px">
             {#each { length: Math.min(cols, total - r * cols) } as _, c}
               {@const i = r * cols + c}
               {@const item = source.get(i)}
@@ -98,6 +107,7 @@
     grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
     gap: var(--gap);
     padding-bottom: var(--gap);
+    box-sizing: border-box;
   }
   .cell {
     min-width: 0;

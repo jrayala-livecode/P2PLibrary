@@ -2,29 +2,27 @@
   import { onMount } from "svelte";
   import { api } from "./lib/api";
   import { downloads } from "./lib/downloads.svelte";
-  import type { TrackItem } from "./lib/items";
-  import { playback } from "./lib/playback.svelte";
+  import { router } from "./lib/router.svelte";
   import { onPlayerKey } from "./lib/shortcuts";
   import { ui } from "./lib/ui.svelte";
-  import { router } from "./lib/router.svelte";
-  import type { CatalogTrack } from "./lib/types";
-  import HomePage from "./routes/HomePage.svelte";
-  import SearchPage from "./routes/SearchPage.svelte";
-  import ArtistPage from "./routes/ArtistPage.svelte";
+  import AddToPlaylistSheet from "./components/AddToPlaylistSheet.svelte";
+  import ContextMenu from "./components/ContextMenu.svelte";
+  import NavRail from "./components/NavRail.svelte";
+  import NowPlaying from "./components/NowPlaying.svelte";
+  import PlayerBar from "./components/PlayerBar.svelte";
+  import QueuePanel from "./components/QueuePanel.svelte";
+  import ScrollPane from "./components/ScrollPane.svelte";
+  import Toast from "./components/Toast.svelte";
+  import TopBar from "./components/TopBar.svelte";
   import AlbumPage from "./routes/AlbumPage.svelte";
+  import ArtistPage from "./routes/ArtistPage.svelte";
+  import ExplorePage from "./routes/ExplorePage.svelte";
+  import HomePage from "./routes/HomePage.svelte";
   import LibraryPage from "./routes/LibraryPage.svelte";
   import PlaylistPage from "./routes/PlaylistPage.svelte";
   import ReviewPage from "./routes/ReviewPage.svelte";
+  import SearchAllPage from "./routes/SearchAllPage.svelte";
   import SettingsPage from "./routes/SettingsPage.svelte";
-  import PlayerBar from "./components/PlayerBar.svelte";
-  import AddToPlaylistSheet from "./components/AddToPlaylistSheet.svelte";
-  import NavRail from "./components/NavRail.svelte";
-  import ScrollPane from "./components/ScrollPane.svelte";
-  import TopBar from "./components/TopBar.svelte";
-  import ContextMenu from "./components/ContextMenu.svelte";
-  import NowPlaying from "./components/NowPlaying.svelte";
-  import QueuePanel from "./components/QueuePanel.svelte";
-  import Toast from "./components/Toast.svelte";
 
   let shareWarning = $state("");
   const route = $derived(router.route);
@@ -47,68 +45,41 @@
     }
   }
 
-  const toArtist = (id: string) => router.navigate({ name: "artist", id });
-  const toAlbum = (id: string) => router.navigate({ name: "album", id, source: "release-group" });
-  const toPlaylist = (id: string) => router.navigate({ name: "playlist", id });
-  /** Bridges the pre-overhaul pages to the new player until they are rebuilt. */
-  const asItem = (t: CatalogTrack): TrackItem => ({
-    recordingMbid: t.recordingMbid,
-    title: t.title,
-    artistName: t.artistName,
-    artistMbid: t.artistMbid ?? null,
-    releaseMbid: t.releaseMbid ?? null,
-    releaseGroupMbid: t.releaseGroupMbid ?? null,
-    albumTitle: null,
-    coverUrl: t.coverUrl ?? null,
-    durationSec: t.durationSec ?? null,
-    availability: t.availability === "partial" ? "missing" : t.availability,
-    jobId: t.jobId ?? null,
-    progress: null,
+  /** Navigating away closes whatever was layered over the page. */
+  $effect(() => {
+    router.key;
+    ui.nowPlayingOpen = false;
   });
-  const onAdd = (t: CatalogTrack) => (ui.playlistFor = asItem(t));
-  const onPlay = (t: CatalogTrack) => playback.playTracks([asItem(t)]);
 </script>
 
 <svelte:window onkeydown={onPlayerKey} />
 
-<div class="shell" class:queue-open={ui.queueOpen}>
+<div class="shell">
+  <a class="skip" href="#main">Skip to content</a>
   <NavRail />
 
   <div class="stage">
     <TopBar />
     {#if shareWarning}
-      <p class="banner" data-testid="share-warning">{shareWarning}</p>
+      <p class="banner" role="alert" data-testid="share-warning">{shareWarning}</p>
     {/if}
     <ScrollPane>
       {#key router.key}
-        <main class="page">
+        <main class="page" id="main" tabindex="-1">
           {#if route.name === "home"}
-            <HomePage
-              {onPlay}
-              {onAdd}
-              onExplore={() => router.navigate({ name: "explore", q: "" })}
-              onLibrary={() => router.navigate("/library")}
-              onArtist={toArtist}
-            />
-          {:else if route.name === "explore" || route.name === "search"}
-            {#key route.q}
-              <SearchPage query={route.q} kick={route.q ? 1 : 0} onArtist={toArtist} {onPlay} {onAdd} />
-            {/key}
-          {:else if route.name === "artist"}
-            <ArtistPage
-              id={route.id}
-              onAlbum={toAlbum}
-              onArtist={toArtist}
-              onBack={router.back}
-              {onPlay}
-              {onAdd}
-            />
-          {:else if route.name === "album"}
-            <AlbumPage id={route.id} onBack={router.back} {onPlay} {onAdd} onArtist={toArtist} />
-          {:else if route.name === "playlist"}
-            <PlaylistPage id={route.id} onBack={router.back} {onPlay} {onAdd} onArtist={toArtist} />
+            <HomePage />
+          {:else if route.name === "explore"}
+            <ExplorePage q={route.q} />
+          {:else if route.name === "search"}
+            <SearchAllPage kind={route.kind} q={route.q} />
           {:else if route.name === "library"}
-            <LibraryPage {onPlay} {onAdd} onArtist={toArtist} onPlaylist={toPlaylist} />
+            <LibraryPage {route} />
+          {:else if route.name === "artist"}
+            <ArtistPage id={route.id} />
+          {:else if route.name === "album"}
+            <AlbumPage id={route.id} source={route.source} />
+          {:else if route.name === "playlist"}
+            <PlaylistPage id={route.id} />
           {:else if route.name === "review"}
             <ReviewPage />
           {:else if route.name === "settings"}
@@ -151,11 +122,29 @@
   .player {
     grid-area: 2 / 1 / 3 / -1;
     min-width: 0;
+    z-index: 36;
+  }
+  main {
+    outline: none;
   }
   .banner {
     padding: var(--space-2) var(--page-pad);
-    color: var(--danger);
+    background: #3a1212;
+    color: #ffd6d6;
     font-size: var(--fs-sm);
+  }
+  .skip {
+    position: fixed;
+    top: -100px;
+    left: var(--space-3);
+    z-index: 100;
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+    background: #fff;
+    color: #030303;
+  }
+  .skip:focus {
+    top: var(--space-2);
   }
   @media (max-width: 767px) {
     .shell {
