@@ -8,6 +8,7 @@
   import { playback } from "../lib/playback.svelte";
   import { focusRow, rowKeyTarget } from "../lib/rowKeys";
   import { pane } from "../lib/scroll.svelte";
+  import { listSelection } from "../lib/selection.svelte";
   import { watchStartMargin } from "../lib/startMargin";
   import LoadError from "./LoadError.svelte";
   import SkeletonRow from "./SkeletonRow.svelte";
@@ -42,6 +43,7 @@
   let dragOver = $state<number | null>(null);
 
   const total = $derived(source.total);
+  const select = listSelection((i) => source.get(i));
   const indexes = $derived(Array.from({ length: total ?? 0 }, (_, i) => i));
 
   $effect(() => {
@@ -73,6 +75,7 @@
   aria-label={label}
   aria-rowcount={total ?? 0}
   aria-busy={total == null}
+  aria-multiselectable="true"
   data-testid="track-list"
   data-total={total ?? ""}
   bind:this={host}
@@ -126,6 +129,7 @@
               tabindex={i === focused ? 0 : -1}
               extraMenu={extraMenu?.(track, i)}
               onPlay={() => playback.playTracks(source.window(i, QUEUE_WINDOW))}
+              onSelect={(mode) => select(mode, i)}
               onFocus={() => (focused = i)}
             />
           </div>

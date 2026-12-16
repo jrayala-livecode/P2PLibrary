@@ -1,8 +1,10 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { onMount } from "svelte";
   import { api } from "./lib/api";
   import { downloads } from "./lib/downloads.svelte";
   import { router } from "./lib/router.svelte";
+  import { selection } from "./lib/selection.svelte";
   import { onPlayerKey } from "./lib/shortcuts";
   import { ui } from "./lib/ui.svelte";
   import AddToPlaylistSheet from "./components/AddToPlaylistSheet.svelte";
@@ -12,6 +14,7 @@
   import PlayerBar from "./components/PlayerBar.svelte";
   import QueuePanel from "./components/QueuePanel.svelte";
   import ScrollPane from "./components/ScrollPane.svelte";
+  import SelectionBar from "./components/SelectionBar.svelte";
   import Toast from "./components/Toast.svelte";
   import TopBar from "./components/TopBar.svelte";
   import AlbumPage from "./routes/AlbumPage.svelte";
@@ -49,6 +52,8 @@
   $effect(() => {
     router.key;
     ui.nowPlayingOpen = false;
+    // Untracked, or the effect would re-run on every pick and undo it.
+    untrack(selection.clear);
   });
 </script>
 
@@ -91,9 +96,10 @@
   </div>
 
   {#if ui.queueOpen}<QueuePanel />{/if}
+  {#if selection.active}<SelectionBar />{/if}
   <div class="player"><PlayerBar /></div>
   {#if ui.nowPlayingOpen}<NowPlaying />{/if}
-  {#if ui.playlistFor}<AddToPlaylistSheet track={ui.playlistFor} />{/if}
+  {#if ui.playlistFor}<AddToPlaylistSheet tracks={ui.playlistFor} />{/if}
   <ContextMenu />
   <Toast />
 </div>

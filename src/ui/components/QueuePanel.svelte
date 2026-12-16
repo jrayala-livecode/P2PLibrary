@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pickPlaylistFor } from "../lib/collectionActions";
   import { playback } from "../lib/playback.svelte";
   import { queue } from "../lib/queue.svelte";
   import { ui } from "../lib/ui.svelte";
@@ -25,6 +26,13 @@
 <aside class="panel" data-testid="queue-panel" aria-label="Queue">
   <header>
     <h2>Queue</h2>
+    <IconButton
+      icon="playlistAdd"
+      label="Save queue as playlist"
+      data-testid="queue-save"
+      disabled={queue.items.length === 0}
+      onclick={() => pickPlaylistFor(queue.items.map((item) => item.track))}
+    />
     <button
       type="button"
       class="btn btn-ghost"

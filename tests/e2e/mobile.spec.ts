@@ -35,6 +35,7 @@ test("pages fit the screen width", async ({ page, request }) => {
     ["/explore?q=Pager", "search-songs"],
     [`/artist/${ids.ARTIST}`, "artist-name"],
     [`/album/${ids.PLAYABLE_RELEASE}`, "song-row"],
+    [`/album/${ids.PARTIAL_RELEASE}`, "album-extras"],
     ["/settings", "settings-page"],
   ];
   for (const [path, ready] of pages) {
@@ -77,4 +78,50 @@ test("the player is compact and the queue opens as a bottom sheet", async ({ pag
   await expect(page.getByTestId("now-playing")).toBeVisible();
   await settled(page, "now-playing");
   await noSidewaysScroll(page);
+});
+
+test("rows show their queue and playlist buttons without hover", async ({ page }) => {
+  await page.goto("/library?tab=songs&sort=title");
+  for (const id of ["row-add-queue", "row-add-playlist"]) {
+    const button = row(page, 0).getByTestId(id);
+    await expect(button).toBeVisible();
+    const box = (await button.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(40);
+    expect(box.x + box.width).toBeLessThanOrEqual(VIEW.width);
+  }
+  await row(page, 0).getByTestId("row-add-queue").tap();
+  await expect(page.getByText("Added to queue")).toBeVisible();
+});
+
+test("a long press selects, taps extend, and the bar fits above the player", async ({ page }) => {
+  await page.goto("/library?tab=songs&sort=title");
+  const title = (i: number) => row(page, i).locator(".main .title");
+  const box = (await title(1).boundingBox())!;
+  const at = { x: box.x + 20, y: box.y + box.height / 2 };
+  const touch = (type: string) =>
+    title(1).dispatchEvent(type, {
+      pointerType: "touch",
+      isPrimary: true,
+      bubbles: true,
+      clientX: at.x,
+      clientY: at.y,
+    });
+  await touch("pointerdown");
+  await expect(page.getByTestId("selection-count")).toHaveText("1 song selected");
+  await touch("pointerup");
+
+  await title(2).tap();
+  await expect(page.getByTestId("selection-count")).toHaveText("2 songs selected");
+  await expect(row(page, 2).getByTestId("row-check")).toBeVisible();
+
+  await settled(page, "selection-bar");
+  const bar = (await page.getByTestId("selection-bar").boundingBox())!;
+  expect(bar.x).toBeGreaterThanOrEqual(0);
+  expect(bar.x + bar.width).toBeLessThanOrEqual(VIEW.width);
+  const tabs = (await page.getByTestId("nav-library").boundingBox())!;
+  expect(bar.y + bar.height).toBeLessThanOrEqual(tabs.y);
+  await noSidewaysScroll(page);
+
+  await page.getByTestId("selection-clear").tap();
+  await expect(page.getByTestId("selection-bar")).toHaveCount(0);
 });

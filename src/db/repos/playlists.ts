@@ -77,6 +77,28 @@ export function listPlaylistTracks(db: Db, playlistId: string): PlaylistTrackRow
     .all(playlistId) as PlaylistTrackRow[];
 }
 
+export type PlaylistTrackInput = {
+  recordingMbid: string;
+  releaseMbid?: string | null;
+  title?: string | null;
+  artistName?: string | null;
+  artistMbid?: string | null;
+  durationSec?: number | null;
+};
+
+/** Appends tracks in order in one transaction; ones already in the playlist are skipped. */
+export function addPlaylistTracks(
+  db: Db,
+  playlistId: string,
+  tracks: PlaylistTrackInput[],
+): { added: number; skipped: number } {
+  let added = 0;
+  db.transaction(() => {
+    for (const track of tracks) if (addPlaylistTrack(db, playlistId, track)) added += 1;
+  })();
+  return { added, skipped: tracks.length - added };
+}
+
 export function addPlaylistTrack(
   db: Db,
   playlistId: string,

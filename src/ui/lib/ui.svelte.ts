@@ -4,5 +4,6 @@ import type { TrackItem } from "./items";
 export const ui = $state({
   queueOpen: false,
   nowPlayingOpen: false,
-  playlistFor: null as TrackItem | null,
+  /** Songs the playlist picker is open for. */
+  playlistFor: null as TrackItem[] | null,
 });

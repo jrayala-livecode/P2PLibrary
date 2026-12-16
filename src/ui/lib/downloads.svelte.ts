@@ -2,6 +2,9 @@ import { api } from "./api";
 import { invalidate } from "./cache.svelte";
 import type { Availability, DownloadItem, TrackItem } from "./items";
 
+/** A track's availability with any running download applied. */
+export type TrackState = { availability: Availability; progress: number | null };
+
 const FAST_MS = 1500;
 const IDLE_MS = 8000;
 const POKE_WINDOW_MS = 15_000;
@@ -54,7 +57,7 @@ export const downloads = {
   get active(): DownloadItem[] {
     return [...byMbid.values()].filter((d) => ACTIVE.has(d.status));
   },
-  stateOf(track: TrackItem): { availability: Availability; progress: number | null } {
+  stateOf(track: TrackItem): TrackState {
     const d = byMbid.get(track.recordingMbid);
     if (!d || track.availability === "owned") {
       return { availability: track.availability, progress: track.progress };

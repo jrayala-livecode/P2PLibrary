@@ -26,7 +26,7 @@ test("songs sort by title and filter by text", async ({ page }) => {
 
   await page.getByTestId("library-sort").selectOption("title");
   await expect(page).toHaveURL(/sort=title/);
-  await expect(row(page, 0)).toContainText("Long Song");
+  await expect(row(page, 0)).toContainText("Bonus Take");
 
   await page.getByTestId("library-filter").fill("Seed Song 0042");
   await expect(page.getByTestId("library-count")).toHaveText("1 song");

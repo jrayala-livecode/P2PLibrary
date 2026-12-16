@@ -4,6 +4,7 @@ import { enrichTracks } from "../../catalog/availability.js";
 import { playlistEntryInput, playlistSummary } from "../../catalog/playlistItems.js";
 import {
   addPlaylistTrack,
+  addPlaylistTracks,
   createPlaylist,
   deletePlaylist,
   getPlaylist,
@@ -17,7 +18,11 @@ import {
 } from "../../db/repos/playlists.js";
 import { pageParams } from "../paging.js";
 
+const MAX_BULK = 2000;
+
 type AddBody = {
+  /** Several tracks at once; the single-track fields are ignored when this is set. */
+  tracks?: AddBody[];
   recordingMbid?: string;
   releaseMbid?: string | null;
   title?: string;
@@ -70,6 +75,12 @@ export function registerPlaylistRoutes(app: Hono, s: AppServices) {
     const id = c.req.param("id");
     if (!getPlaylist(s.db, id)) return c.json({ error: "not_found" }, 404);
     const body = await c.req.json<AddBody>();
+    if (Array.isArray(body.tracks)) {
+      const tracks = body.tracks
+        .slice(0, MAX_BULK)
+        .flatMap((t) => (t.recordingMbid ? [{ ...t, recordingMbid: t.recordingMbid }] : []));
+      return c.json({ ok: true, ...addPlaylistTracks(s.db, id, tracks) });
+    }
     if (!body.recordingMbid) return c.json({ error: "recordingMbid required" }, 400);
     const added = addPlaylistTrack(s.db, id, { ...body, recordingMbid: body.recordingMbid });
     return c.json({ ok: true, added });

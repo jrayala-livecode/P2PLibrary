@@ -20,8 +20,10 @@ const requiredE2e = [
   "visual",
   "a11y",
   "mb-outage",
+  "album-full",
+  "selection",
 ];
-const requiredUnit = ["dedup", "routes", "pageLoader", "queueLogic", "retry", "mbTransport"];
+const requiredUnit = ["dedup", "routes", "pageLoader", "queueLogic", "retry", "mbTransport", "albumMerge", "selectionLogic"];
 
 const missing = [
   ...requiredE2e.map((name) => join("tests/e2e", `${name}.spec.ts`)),

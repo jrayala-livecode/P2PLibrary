@@ -58,7 +58,7 @@ export function trackMenu(track: TrackItem, extra: MenuItem[] = []): MenuItem[] 
       label: "Add to playlist",
       icon: "playlistAdd",
       testid: "menu-add-playlist",
-      run: () => (ui.playlistFor = track),
+      run: () => (ui.playlistFor = [track]),
     },
   ];
   if (track.artistMbid) {

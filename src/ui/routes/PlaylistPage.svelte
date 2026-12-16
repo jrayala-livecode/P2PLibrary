@@ -1,6 +1,7 @@
 <script lang="ts">
   import { api } from "../lib/api";
   import { cached, cacheEpoch, invalidate } from "../lib/cache.svelte";
+  import { allTracks } from "../lib/collectionActions";
   import { plural } from "../lib/format";
   import type { PlaylistSummary, TrackItem } from "../lib/items";
   import type { MenuItem } from "../lib/menu.svelte";
@@ -9,6 +10,7 @@
   import { playback } from "../lib/playback.svelte";
   import { router } from "../lib/router.svelte";
   import { toast } from "../lib/toast.svelte";
+  import CollectionActions from "../components/CollectionActions.svelte";
   import Icon from "../components/Icon.svelte";
   import IconButton from "../components/IconButton.svelte";
   import PageHeader from "../components/PageHeader.svelte";
@@ -140,6 +142,7 @@
         <button type="button" class="btn btn-ghost" disabled={!source.total} onclick={() => play(true)}>
           <Icon name="shuffle" size={20} /> Shuffle
         </button>
+        <CollectionActions load={() => allTracks(`${base}/tracks`)} disabled={!source.total} />
         <button type="button" class="btn btn-ghost" data-testid="delete-playlist" onclick={destroy}>
           <Icon name="delete" size={20} /> Delete
         </button>

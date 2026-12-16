@@ -1,15 +1,15 @@
 <script lang="ts">
   import { downloads } from "../lib/downloads.svelte";
-  import { clock } from "../lib/format";
   import type { TrackItem } from "../lib/items";
   import { openMenu, type MenuItem } from "../lib/menu.svelte";
   import { playback } from "../lib/playback.svelte";
   import { formatRoute } from "../lib/routes";
+  import { longPress } from "../lib/longPress";
+  import { selection, type SelectMode } from "../lib/selection.svelte";
   import { downloadTrack, trackMenu } from "../lib/trackActions";
   import Art from "./Art.svelte";
   import Icon from "./Icon.svelte";
-  import IconButton from "./IconButton.svelte";
-  import ProgressRing from "./ProgressRing.svelte";
+  import TrackRowActions from "./TrackRowActions.svelte";
 
   let {
     track,
@@ -19,6 +19,7 @@
     tabindex = -1,
     extraMenu = [],
     onPlay,
+    onSelect,
     onFocus,
   }: {
     track: TrackItem;
@@ -30,27 +31,36 @@
     tabindex?: number;
     extraMenu?: MenuItem[];
     onPlay: () => void;
+    /** Set by lists that support Shift-ranges; otherwise the row toggles itself. */
+    onSelect?: (mode: SelectMode) => void;
     onFocus?: () => void;
   } = $props();
 
   const live = $derived(downloads.stateOf(track));
   const owned = $derived(live.availability === "owned");
-  const busy = $derived(live.availability === "queued" || live.availability === "downloading");
   const current = $derived(playback.isCurrent(track));
+  const selected = $derived(selection.has(track));
 
+  const select = (mode: SelectMode) => (onSelect ? onSelect(mode) : selection.toggle(track));
+
+  /** A song that still has to be downloaded does not interrupt what is playing. */
   function play() {
     if (current) playback.toggle();
+    else if (!owned && playback.playing) void downloadTrack(track);
     else onPlay();
   }
 
   function onClick(e: MouseEvent) {
     if ((e.target as Element).closest("a, button")) return;
-    play();
+    if (e.shiftKey) select("range");
+    else if (e.ctrlKey || e.metaKey || selection.active) select("toggle");
+    else play();
   }
 
   function onKey(e: KeyboardEvent) {
     if (e.target !== e.currentTarget) return;
     if (e.key === "Enter") play();
+    else if (e.key === "x" || e.key === "X") select(e.shiftKey ? "range" : "toggle");
     else if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
       openMenu(e.currentTarget as HTMLElement, trackMenu(track, extraMenu));
     } else return;
@@ -66,26 +76,35 @@
 <div
   class="row"
   class:current
+  class:selected
   class:dimmed={!owned}
   class:with-album={showAlbum}
   role="row"
   aria-rowindex={row + 1}
   aria-current={current ? "true" : undefined}
+  aria-selected={selected}
   {tabindex}
   data-testid="song-row"
   data-row={row}
   data-availability={live.availability}
+  data-selected={selected}
+  use:longPress={() => select("toggle")}
   onclick={onClick}
   onkeydown={onKey}
   oncontextmenu={onContext}
   onfocus={onFocus}
 >
   <div class="lead" role="gridcell">
-    {#if number != null}
+    {#if selection.active}
+      <span class="check" class:on={selected} data-testid="row-check">
+        {#if selected}<Icon name="check" size={18} />{/if}
+      </span>
+    {:else if number != null}
       <span class="num">{number}</span>
     {:else}
       <Art url={track.coverUrl} label={track.albumTitle ?? track.title} size={40} dim={!owned} />
     {/if}
+    {#if !selection.active}
     <button
       type="button"
       class="play"
@@ -97,6 +116,7 @@
     >
       <Icon name={current && playback.playing ? "pause" : "play"} size={22} />
     </button>
+    {/if}
   </div>
 
   <div class="main" role="gridcell">
@@ -127,45 +147,13 @@
     </div>
   {/if}
 
-  <div class="state" role="gridcell">
-    {#if busy}
-      <ProgressRing
-        value={live.availability === "queued" ? null : live.progress}
-        label={live.availability === "queued" ? "Queued" : "Downloading"}
-      />
-    {:else if live.availability === "failed"}
-      <span class="failed" title="Download failed"><Icon name="error" size={20} /></span>
-    {:else if !owned}
-      <IconButton
-        icon="download"
-        label="Download {track.title}"
-        size={32}
-        iconSize={20}
-        tabindex={-1}
-        data-testid="download-track"
-        onclick={() => downloadTrack(track)}
-      />
-    {/if}
-  </div>
-
-  <div class="dur" role="gridcell">{clock(track.durationSec)}</div>
-
-  <div class="more" role="gridcell">
-    <IconButton
-      icon="more"
-      label="More actions for {track.title}"
-      size={36}
-      tabindex={-1}
-      data-testid="track-menu"
-      onclick={(e) => openMenu(e.currentTarget as HTMLElement, trackMenu(track, extraMenu))}
-    />
-  </div>
+  <TrackRowActions {track} {live} dim={!owned} {extraMenu} />
 </div>
 
 <style>
   .row {
     display: grid;
-    grid-template-columns: 40px minmax(0, 1fr) 36px 48px 36px;
+    grid-template-columns: 40px minmax(0, 1fr) auto 48px 36px;
     align-items: center;
     gap: var(--space-3);
     height: var(--row-h);
@@ -176,15 +164,31 @@
     user-select: none;
   }
   .row.with-album {
-    grid-template-columns: 40px minmax(0, 3fr) minmax(0, 2fr) 36px 48px 36px;
+    grid-template-columns: 40px minmax(0, 3fr) minmax(0, 2fr) auto 48px 36px;
   }
   .row:hover,
   .row:focus-visible,
   .row.current {
     background: var(--bg-hover);
   }
+  .row.selected {
+    background: var(--bg-raised);
+  }
   .row:focus-visible {
     outline-offset: -2px;
+  }
+  .check {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--muted);
+    border-radius: 4px;
+    color: #000;
+  }
+  .check.on {
+    border-color: #fff;
+    background: #fff;
   }
   .lead {
     position: relative;
@@ -224,43 +228,17 @@
     font-weight: 500;
   }
   .sub,
-  .album,
-  .dur {
+  .album {
     color: var(--muted);
   }
-  .dimmed .title {
-    color: var(--dim);
-  }
+  .dimmed .title,
   .dimmed .sub,
-  .dimmed .album,
-  .dimmed .dur {
+  .dimmed .album {
     color: var(--dim);
-  }
-  .state {
-    display: grid;
-    place-items: center;
-  }
-  .failed {
-    color: var(--danger);
-  }
-  .dur {
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-  }
-  @media (hover: hover) {
-    .state :global([data-testid="download-track"]),
-    .more :global(.icon-btn) {
-      opacity: 0;
-    }
-    .row:hover :global(.icon-btn),
-    .row:focus-within :global(.icon-btn),
-    .row.current :global(.icon-btn) {
-      opacity: 1;
-    }
   }
   @media (max-width: 900px) {
     .row.with-album {
-      grid-template-columns: 40px minmax(0, 1fr) 36px 48px 36px;
+      grid-template-columns: 40px minmax(0, 1fr) auto 48px 36px;
     }
     .album {
       display: none;
@@ -269,11 +247,8 @@
   @media (max-width: 480px) {
     .row,
     .row.with-album {
-      grid-template-columns: 40px minmax(0, 1fr) 32px 36px;
+      grid-template-columns: 40px minmax(0, 1fr) auto 36px;
       gap: var(--space-2);
-    }
-    .dur {
-      display: none;
     }
   }
 </style>

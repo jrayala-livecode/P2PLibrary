@@ -1,13 +1,9 @@
 import type { Hono } from "hono";
 import type { AppServices } from "../../app.js";
-import { albumAvailability, enrichTracks } from "../../catalog/availability.js";
-import {
-  artistImageUrl,
-  releaseCoverUrl,
-  releaseGroupCoverUrl,
-  type AlbumItem,
-} from "../../catalog/items.js";
-import { ownedAlbumCounts } from "../../db/repos/libraryQueries.js";
+import { releaseDetail } from "../../catalog/albumView.js";
+import { enrichTracks } from "../../catalog/availability.js";
+import { artistImageUrl, releaseGroupCoverUrl, type AlbumItem } from "../../catalog/items.js";
+import { ownedAlbumCounts, tracksByRelease } from "../../db/repos/libraryQueries.js";
 import { oneOf } from "../paging.js";
 
 export function registerCatalogRoutes(app: Hono, s: AppServices) {
@@ -68,38 +64,6 @@ export function registerCatalogRoutes(app: Hono, s: AppServices) {
       c.req.param("mbid"),
       c.req.query("kind") ? kind : undefined,
     );
-    const coverUrl = release.releaseGroupMbid
-      ? releaseGroupCoverUrl(release.releaseGroupMbid)
-      : releaseCoverUrl(release.id);
-    const tracks = enrichTracks(
-      s.db,
-      release.tracks.map((t) => ({
-        recordingMbid: t.recordingMbid,
-        title: t.title,
-        artistName: release.artist,
-        artistMbid: release.artistMbid,
-        releaseMbid: release.id,
-        releaseGroupMbid: release.releaseGroupMbid,
-        albumTitle: release.title,
-        coverUrl,
-        durationSec: t.lengthSec,
-      })),
-    );
-    const ownedCount = tracks.filter((t) => t.availability === "owned").length;
-    return c.json({
-      key: release.id,
-      kind: "release",
-      releaseMbid: release.id,
-      releaseGroupMbid: release.releaseGroupMbid,
-      title: release.title,
-      artistName: release.artist,
-      artistMbid: release.artistMbid,
-      coverUrl,
-      year: release.year,
-      availability: albumAvailability(ownedCount, tracks.length),
-      ownedCount,
-      trackCount: tracks.length,
-      tracks,
-    });
+    return c.json(releaseDetail(s.db, release, tracksByRelease(s.db, release.id)));
   });
 }

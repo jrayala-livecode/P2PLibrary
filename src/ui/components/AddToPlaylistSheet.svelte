@@ -1,12 +1,13 @@
 <script lang="ts">
   import { api } from "../lib/api";
   import { cached, invalidate } from "../lib/cache.svelte";
+  import { plural } from "../lib/format";
   import type { PlaylistSummary, TrackItem } from "../lib/items";
   import { toast } from "../lib/toast.svelte";
   import { ui } from "../lib/ui.svelte";
   import IconButton from "./IconButton.svelte";
 
-  let { track }: { track: TrackItem } = $props();
+  let { tracks }: { tracks: TrackItem[] } = $props();
 
   let playlists = $state<PlaylistSummary[] | null>(null);
   let name = $state("");
@@ -19,21 +20,30 @@
     sheet.focus();
   });
 
+  const many = $derived(tracks.length > 1);
+
   async function add(id: string, label: string) {
     try {
-      await api(`/api/playlists/${id}/tracks`, {
+      const res = await api<{ added: number; skipped: number }>(`/api/playlists/${id}/tracks`, {
         method: "POST",
         body: JSON.stringify({
-          recordingMbid: track.recordingMbid,
-          releaseMbid: track.releaseMbid,
-          title: track.title,
-          artistName: track.artistName,
-          artistMbid: track.artistMbid,
-          durationSec: track.durationSec,
+          tracks: tracks.map((t) => ({
+            recordingMbid: t.recordingMbid,
+            releaseMbid: t.releaseMbid,
+            title: t.title,
+            artistName: t.artistName,
+            artistMbid: t.artistMbid,
+            durationSec: t.durationSec,
+          })),
         }),
       });
       invalidate("/api/playlists", "/api/home");
-      toast(`Added to ${label}`);
+      if (res.added === 0) toast(`Already in ${label}`);
+      else if (!many) toast(`Added to ${label}`);
+      else {
+        const skipped = res.skipped ? ` (${res.skipped} already there)` : "";
+        toast(`Added ${plural(res.added, "song")} to ${label}${skipped}`);
+      }
     } catch {
       toast("Could not add to playlist", "error");
     }
@@ -65,8 +75,8 @@
   >
     <header>
       <div>
-        <h2>Add to playlist</h2>
-        <p class="muted ellipsis">{track.title} · {track.artistName}</p>
+        <h2>{many ? `Add ${plural(tracks.length, "song")} to playlist` : "Add to playlist"}</h2>
+        {#if !many}<p class="muted ellipsis">{tracks[0].title} · {tracks[0].artistName}</p>{/if}
       </div>
       <IconButton icon="close" label="Close" onclick={close} />
     </header>

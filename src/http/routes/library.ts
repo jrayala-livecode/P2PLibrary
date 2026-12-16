@@ -1,21 +1,17 @@
 import type { Hono } from "hono";
 import type { AppServices } from "../../app.js";
+import { libraryAlbumDetail } from "../../catalog/albumView.js";
 import {
   albumItemFromRow,
   artistItemFromRow,
   letterOffsets,
-  localAlbumKey,
-  parseLocalAlbumKey,
   trackItemFromRow,
 } from "../../catalog/libraryItems.js";
-import { releaseCoverUrl } from "../../catalog/items.js";
 import {
   artistNames,
   pageAlbums,
   pageArtists,
   pageTracks,
-  tracksByAlbumTags,
-  tracksByRelease,
 } from "../../db/repos/libraryQueries.js";
 import { scanLibrary } from "../../library/scanner.js";
 import { oneOf, pageParams } from "../paging.js";
@@ -49,31 +45,16 @@ export function registerLibraryRoutes(app: Hono, s: AppServices) {
 
   app.get("/api/library/artists/letters", (c) => c.json(letterOffsets(artistNames(s.db))));
 
-  /** Owned tracks of one album; the key is a release MBID or a `local:` key. */
-  app.get("/api/library/albums/:key", (c) => {
-    const key = c.req.param("key");
-    const local = parseLocalAlbumKey(key);
-    const rows = local
-      ? tracksByAlbumTags(s.db, local.artist, local.album)
-      : tracksByRelease(s.db, key);
-    if (rows.length === 0) return c.json({ error: "not_found" }, 404);
-    const first = rows[0];
-    const tracks = rows.map(trackItemFromRow);
-    return c.json({
-      key: local ? localAlbumKey(first.artist, first.album) : key,
-      kind: local ? "local" : "release",
-      releaseMbid: first.release_mbid,
-      releaseGroupMbid: null,
-      title: first.album ?? "Unknown album",
-      artistName: first.artist ?? "Unknown",
-      artistMbid: first.artist_mbid,
-      coverUrl: releaseCoverUrl(first.release_mbid),
-      year: null,
-      availability: "owned",
-      ownedCount: tracks.length,
-      trackCount: tracks.length,
-      tracks,
+  /**
+   * One album: the whole release with the missing songs marked, or the owned songs alone
+   * when the release cannot be looked up or `?owned=1` asks for the quick answer. The key is
+   * a release MBID or a `local:` key.
+   */
+  app.get("/api/library/albums/:key", async (c) => {
+    const album = await libraryAlbumDetail(s.db, s.mb, c.req.param("key"), {
+      ownedOnly: c.req.query("owned") === "1",
     });
+    return album ? c.json(album) : c.json({ error: "not_found" }, 404);
   });
 
   app.post("/api/library/scan", async (c) => {

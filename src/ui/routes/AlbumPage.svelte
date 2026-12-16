@@ -1,13 +1,16 @@
 <script lang="ts">
-  import { albumDetailUrl } from "../lib/albumActions";
+  import { untrack } from "svelte";
+  import { albumDetailUrl, playableTracks } from "../lib/albumActions";
   import { isBusy } from "../lib/api";
-  import { cached, cacheEpoch } from "../lib/cache.svelte";
+  import { cached, cacheEpoch, invalidate } from "../lib/cache.svelte";
   import { downloads } from "../lib/downloads.svelte";
   import { longDuration, plural } from "../lib/format";
   import type { AlbumDetail } from "../lib/items";
   import { playback } from "../lib/playback.svelte";
   import { formatRoute, type AlbumSource } from "../lib/routes";
   import { downloadRelease } from "../lib/trackActions";
+  import AlbumNotice from "../components/AlbumNotice.svelte";
+  import CollectionActions from "../components/CollectionActions.svelte";
   import Icon from "../components/Icon.svelte";
   import LoadError from "../components/LoadError.svelte";
   import PageHeader from "../components/PageHeader.svelte";
@@ -18,47 +21,57 @@
 
   let album = $state<AlbumDetail | null>(null);
   let failed = $state<{ busy: boolean } | null>(null);
-  let attempt = $state(0);
-
-  /** A release the catalog does not know may still exist as files in the library. */
-  async function fetchAlbum(): Promise<AlbumDetail> {
-    try {
-      return await cached<AlbumDetail>(albumDetailUrl(id, source));
-    } catch (err) {
-      if (source !== "release") throw err;
-      // When the library has nothing either, the first failure is the one worth reporting.
-      return cached<AlbumDetail>(albumDetailUrl(id, "library")).catch(() => Promise.reject(err));
-    }
-  }
+  let shownFor = "";
 
   $effect(() => {
     cacheEpoch();
-    attempt;
+    const key = `${source}:${id}`;
+    const fresh = key !== shownFor;
+    shownFor = key;
+    if (fresh) album = null;
     failed = null;
     let stale = false;
-    fetchAlbum().then(
+    let settled = false;
+    // The owned songs need no MusicBrainz, so they show while the full tracklist loads.
+    const quick =
+      source === "release-group" || !fresh
+        ? null
+        : cached<AlbumDetail>(albumDetailUrl(id, source, true)).catch(() => null);
+    quick?.then((data) => {
+      if (data && !stale && !settled) album = data;
+    });
+    cached<AlbumDetail>(albumDetailUrl(id, source)).then(
       (data) => {
+        settled = true;
         if (!stale) album = data;
       },
-      (err) => {
-        if (!stale) failed = { busy: isBusy(err) };
+      async (err) => {
+        const owned = await quick;
+        if (stale) return;
+        settled = true;
+        if (owned) album = { ...owned, incompleteReason: "busy" };
+        else if (!untrack(() => album)) failed = { busy: isBusy(err) };
       },
     );
     return () => (stale = true);
   });
 
+  const retry = () => invalidate(albumDetailUrl(id, source));
+
   const tracks = $derived(album?.tracks ?? []);
+  const extras = $derived(album?.extraTracks ?? []);
+  const playable = $derived(playableTracks(tracks));
   const owned = $derived(
     tracks.filter((t) => downloads.stateOf(t).availability === "owned").length,
   );
   const seconds = $derived(tracks.reduce((sum, t) => sum + (t.durationSec ?? 0), 0));
   const shuffle = () =>
-    playback.playTracks(tracks, Math.floor(Math.random() * tracks.length), { shuffle: true });
+    playback.playTracks(playable, Math.floor(Math.random() * playable.length), { shuffle: true });
 </script>
 
 <section data-testid="album-page">
   {#if failed?.busy}
-    <LoadError what="this album" onRetry={() => (attempt += 1)} />
+    <LoadError what="this album" onRetry={retry} />
   {:else if failed}
     <div class="empty-state"><h2>Album not found</h2><p>It is not in the catalog or your library.</p></div>
   {:else if !album}
@@ -86,7 +99,7 @@
           type="button"
           class="btn btn-primary"
           data-testid="album-play"
-          onclick={() => playback.playTracks(tracks)}
+          onclick={() => playback.playTracks(playable)}
         >
           <Icon name="play" size={20} /> Play
         </button>
@@ -103,16 +116,21 @@
             <Icon name="download" size={20} /> Download missing
           </button>
         {/if}
-        {#if source === "library" && album!.releaseMbid}
-          <a
-            class="btn btn-ghost"
-            href={formatRoute({ name: "album", id: album!.releaseMbid, source: "release" })}
-            >Full album</a
-          >
-        {/if}
+        <CollectionActions load={() => [...playable, ...extras]} loadForPlaylist={() => [...tracks, ...extras]} />
       {/snippet}
     </PageHeader>
-    <TrackList {tracks} label="Songs on {album.title}" numbered />
+    {#if !album.complete}
+      <AlbumNotice reason={album.incompleteReason} onRetry={retry} />
+    {/if}
+    <div data-testid="album-tracks">
+      <TrackList {tracks} label="Songs on {album.title}" numbered ownedQueue />
+    </div>
+    {#if extras.length}
+      <h2 class="section-title extras">Also in your library</h2>
+      <div data-testid="album-extras">
+        <TrackList tracks={extras} label="Other songs filed under {album.title}" />
+      </div>
+    {/if}
   {/if}
 </section>
 
@@ -120,6 +138,9 @@
   .head {
     height: 224px;
     margin: var(--space-3) 0 var(--space-5);
+  }
+  .extras {
+    margin-top: var(--space-6);
   }
   .artist {
     color: var(--ink);

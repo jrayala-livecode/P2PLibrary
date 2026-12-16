@@ -6,6 +6,7 @@
   import AlbumCard from "../components/AlbumCard.svelte";
   import Art from "../components/Art.svelte";
   import ArtistCard from "../components/ArtistCard.svelte";
+  import CollectionActions from "../components/CollectionActions.svelte";
   import Icon from "../components/Icon.svelte";
   import LoadError from "../components/LoadError.svelte";
   import Shelf from "../components/Shelf.svelte";
@@ -98,6 +99,10 @@
             >
               <Icon name="shuffle" size={20} /> Shuffle
             </button>
+            <CollectionActions
+              load={() => artist!.topTracks}
+              disabled={artist.topTracks.length === 0}
+            />
           </div>
         </div>
       </div>

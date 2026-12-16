@@ -5,7 +5,7 @@ import { upsertTrack } from "../../src/db/repos/tracks.js";
 import { IDS } from "./catalog.js";
 import { makeToneWav } from "./wav.js";
 
-/** Rows without files behind them; with the six real files the library holds 5,000 songs. */
+/** Rows without files behind them; the real files come on top. */
 export const BULK_TRACKS = 4995;
 const BULK_ALBUMS = 400;
 const BULK_ARTISTS = 150;
@@ -19,7 +19,7 @@ const pad = (n: number, width = 4) => String(n).padStart(width, "0");
 
 type RealFile = { dir: [string, string]; file: string; seconds: number; row: Parameters<typeof upsertTrack>[1] };
 
-/** Playable files: one loose track, a three-track album and a 30-second song for seeking. */
+/** Playable files: a loose track, a three-track album, a 30-second song and a half-owned album. */
 function realFiles(library: string): RealFile[] {
   const at = (artist: string, album: string, file: string) => join(library, artist, album, file);
   const base = { status: "ready", format: "wav" } as const;
@@ -41,6 +41,12 @@ function realFiles(library: string): RealFile[] {
       file: `0${i + 1} Playable ${i + 1}.wav`,
       seconds: 2,
       row: { ...base, path: at("Player Artist", "Playable Album", `0${i + 1} Playable ${i + 1}.wav`), recording_mbid: id, release_mbid: IDS.PLAYABLE_RELEASE, title: `Playable ${i + 1}`, artist: "Player Artist", artist_mbid: IDS.ARTIST_PLAYER, album: "Playable Album", duration_sec: 2 },
+    })),
+    ...["Partial One", "Partial two!", "Bonus Take"].map((title, i): RealFile => ({
+      dir: ["Partial Artist", "Partial Album"],
+      file: `partial-${i + 1}.wav`,
+      seconds: 2,
+      row: { ...base, path: at("Partial Artist", "Partial Album", `partial-${i + 1}.wav`), recording_mbid: IDS.PARTIAL[i], release_mbid: IDS.PARTIAL_RELEASE, title, artist: "Partial Artist", artist_mbid: "artist-partial", album: "Partial Album", duration_sec: 2 },
     })),
   ];
 }

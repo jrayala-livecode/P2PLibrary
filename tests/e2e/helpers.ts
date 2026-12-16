@@ -9,6 +9,9 @@ export type Ids = {
   LONG: string;
   PLAYABLE_RELEASE: string;
   PLAYABLE: string[];
+  PARTIAL_RELEASE: string;
+  PARTIAL: string[];
+  PARTIAL_TWO_MB: string;
   ARTIST: string;
   ARTIST_B: string;
   ARTIST_PLAYER: string;

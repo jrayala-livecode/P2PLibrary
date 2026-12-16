@@ -14,6 +14,14 @@ export const IDS = {
     "00000000-0000-0000-0000-000000000012",
     "00000000-0000-0000-0000-000000000013",
   ],
+  /** Two songs owned (one as another recording), two missing, plus an owned bonus track. */
+  PARTIAL_RELEASE: "00000000-0000-0000-0000-0000000000cc",
+  PARTIAL: [
+    "00000000-0000-0000-0000-000000000021",
+    "00000000-0000-0000-0000-000000000022",
+    "00000000-0000-0000-0000-000000000023",
+  ],
+  PARTIAL_TWO_MB: "00000000-0000-0000-0000-000000000024",
   ARTIST: "artist-1",
   ARTIST_B: "artist-2",
   ARTIST_PLAYER: "artist-player",
@@ -69,6 +77,20 @@ export function buildCatalog(): FakeMbData {
         lengthSec: 2,
         position: i + 1,
       })),
+    },
+    [IDS.PARTIAL_RELEASE]: {
+      id: IDS.PARTIAL_RELEASE,
+      title: "Partial Album",
+      artist: "Partial Artist",
+      artistMbid: "artist-partial",
+      releaseGroupMbid: IDS.PARTIAL_RELEASE,
+      year: "2020",
+      tracks: [
+        { recordingMbid: IDS.PARTIAL[0], title: "Partial One", lengthSec: 2, position: 1 },
+        { recordingMbid: IDS.PARTIAL_TWO_MB, title: "Partial Two", lengthSec: 2, position: 2 },
+        { recordingMbid: IDS.MISSING, title: "Missing Track", lengthSec: 2, position: 3 },
+        { recordingMbid: IDS.MISSING_B, title: "Missing B", lengthSec: 2, position: 4 },
+      ],
     },
   };
 
