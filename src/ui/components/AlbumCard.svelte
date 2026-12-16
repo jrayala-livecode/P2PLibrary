@@ -10,7 +10,7 @@
     onOpen: (id: string) => void;
   } = $props();
 
-  const id = $derived(album.releaseMbid || album.releaseGroupMbid);
+  const id = $derived((album as { key?: string }).key || album.releaseMbid || album.releaseGroupMbid);
 </script>
 
 <button

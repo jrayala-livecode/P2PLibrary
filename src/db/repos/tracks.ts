@@ -7,6 +7,7 @@ export type TrackRow = {
   path: string;
   title: string | null;
   artist: string | null;
+  artist_mbid: string | null;
   album: string | null;
   duration_sec: number | null;
   format: string | null;
@@ -26,12 +27,6 @@ export function findByPath(db: Db, path: string): TrackRow | undefined {
   return db.prepare("SELECT * FROM tracks WHERE path = ?").get(path) as TrackRow | undefined;
 }
 
-export function listTracks(db: Db, limit = 200): TrackRow[] {
-  return db
-    .prepare("SELECT * FROM tracks WHERE status = 'ready' ORDER BY artist, album, title LIMIT ?")
-    .all(limit) as TrackRow[];
-}
-
 export function upsertTrack(
   db: Db,
   track: {
@@ -40,6 +35,7 @@ export function upsertTrack(
     path: string;
     title?: string | null;
     artist?: string | null;
+    artist_mbid?: string | null;
     album?: string | null;
     duration_sec?: number | null;
     format?: string | null;
@@ -51,10 +47,10 @@ export function upsertTrack(
 ): void {
   db.prepare(
     `INSERT INTO tracks (
-      recording_mbid, release_mbid, path, title, artist, album,
+      recording_mbid, release_mbid, path, title, artist, artist_mbid, album,
       duration_sec, format, bitrate, size, mtime_ms, status, updated_at
     ) VALUES (
-      @recording_mbid, @release_mbid, @path, @title, @artist, @album,
+      @recording_mbid, @release_mbid, @path, @title, @artist, @artist_mbid, @album,
       @duration_sec, @format, @bitrate, @size, @mtime_ms, @status, datetime('now')
     )
     ON CONFLICT(path) DO UPDATE SET
@@ -62,6 +58,7 @@ export function upsertTrack(
       release_mbid = COALESCE(excluded.release_mbid, tracks.release_mbid),
       title = excluded.title,
       artist = excluded.artist,
+      artist_mbid = COALESCE(excluded.artist_mbid, tracks.artist_mbid),
       album = excluded.album,
       duration_sec = excluded.duration_sec,
       format = excluded.format,
@@ -76,6 +73,7 @@ export function upsertTrack(
     path: track.path,
     title: track.title ?? null,
     artist: track.artist ?? null,
+    artist_mbid: track.artist_mbid ?? null,
     album: track.album ?? null,
     duration_sec: track.duration_sec ?? null,
     format: track.format ?? null,
@@ -86,14 +84,20 @@ export function upsertTrack(
   });
 }
 
+const IN_CHUNK = 400;
+
 export function ownedMbids(db: Db, mbids: string[]): Set<string> {
-  if (mbids.length === 0) return new Set();
-  const placeholders = mbids.map(() => "?").join(",");
-  const rows = db
-    .prepare(
-      `SELECT recording_mbid FROM tracks
-       WHERE status = 'ready' AND recording_mbid IN (${placeholders})`,
-    )
-    .all(...mbids) as { recording_mbid: string }[];
-  return new Set(rows.map((r) => r.recording_mbid));
+  const owned = new Set<string>();
+  for (let i = 0; i < mbids.length; i += IN_CHUNK) {
+    const chunk = mbids.slice(i, i + IN_CHUNK);
+    const placeholders = chunk.map(() => "?").join(",");
+    const rows = db
+      .prepare(
+        `SELECT recording_mbid FROM tracks
+         WHERE status = 'ready' AND recording_mbid IN (${placeholders})`,
+      )
+      .all(...chunk) as { recording_mbid: string }[];
+    for (const r of rows) owned.add(r.recording_mbid);
+  }
+  return owned;
 }

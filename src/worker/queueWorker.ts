@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Db } from "../db/client.js";
 import type { AppConfig } from "../config.js";
@@ -6,19 +6,12 @@ import type { MusicBrainzClient } from "../discovery/musicbrainz.js";
 import type { SlskdClient } from "../download/slskdClient.js";
 import { rankCandidates } from "../download/ranker.js";
 import { getJsonSetting } from "../db/repos/settings.js";
-import { findByMbid, ownedMbids, upsertTrack } from "../db/repos/tracks.js";
-import {
-  findActiveByMbid,
-  getJob,
-  insertJob,
-  listQueued,
-  updateJob,
-} from "../db/repos/jobs.js";
+import { findByMbid } from "../db/repos/tracks.js";
+import { getJob, listQueued, updateJob } from "../db/repos/jobs.js";
 import { addEvent } from "../db/repos/events.js";
-import { addReview } from "../db/repos/review.js";
-import { probeFile } from "../validate/probe.js";
-import { moveToQuarantine, promoteToLibrary, stagingPathFor } from "../validate/promote.js";
-import { randomUUID } from "node:crypto";
+import { stagingPathFor } from "../validate/promote.js";
+import { enqueueReleaseTracks } from "./albumEnqueue.js";
+import { finishDownload } from "./finishDownload.js";
 
 type ActiveDownload = {
   jobId: string;
@@ -229,101 +222,16 @@ export class QueueWorker {
   }
 
   async finishWithFile(jobId: string, sourcePath: string) {
-    const job = getJob(this.db, jobId);
-    if (!job) return;
-    updateJob(this.db, jobId, { status: "validating", progress: 0.95 });
-    const staged = stagingPathFor(this.config.STAGING_DIR, `${job.recording_mbid}_${basename(sourcePath)}`);
-    if (sourcePath !== staged) copyFileSync(sourcePath, staged);
-
-    const probe = await probeFile(staged, { durationSec: job.duration_sec, recordingMbid: job.recording_mbid });
-    if (!probe.ok) {
-      if (probe.reason?.startsWith("corrupt")) {
-        moveToQuarantine(staged, this.config.QUARANTINE_DIR);
-        updateJob(this.db, jobId, { status: "failed", error: probe.reason });
-      } else {
-        addReview(this.db, {
-          path: staged,
-          suggested_mbid: job.recording_mbid,
-          title: job.title,
-          artist: job.artist,
-          album: job.album,
-          duration_sec: probe.durationSec,
-          reason: probe.reason ?? "needs_review",
-        });
-        updateJob(this.db, jobId, { status: "failed", error: probe.reason ?? "needs_review" });
-      }
-      addEvent(this.db, {
-        job_id: jobId,
-        recording_mbid: job.recording_mbid,
-        type: "validate_fail",
-        message: probe.reason ?? "fail",
-      });
-      return;
-    }
-
-    const dest = promoteToLibrary({
-      sourcePath: staged,
-      libraryPath: this.config.LIBRARY_PATH,
-      artist: job.artist || probe.artist || "Unknown",
-      album: job.album || probe.album || "Unknown",
-      title: job.title || probe.title || job.recording_mbid,
-    });
-    const st = statSync(dest);
-    upsertTrack(this.db, {
-      path: dest,
-      recording_mbid: job.recording_mbid,
-      release_mbid: job.release_mbid,
-      title: job.title || probe.title,
-      artist: job.artist || probe.artist,
-      album: job.album || probe.album,
-      duration_sec: probe.durationSec,
-      format: probe.format,
-      bitrate: probe.bitrate,
-      size: st.size,
-      mtime_ms: st.mtimeMs,
-      status: "ready",
-    });
-    updateJob(this.db, jobId, {
-      status: "ready",
-      progress: 1,
-      stream_url: `/api/media/${job.recording_mbid}`,
-      error: null,
-    });
-    addEvent(this.db, {
-      job_id: jobId,
-      recording_mbid: job.recording_mbid,
-      type: "ready",
-      message: dest,
-    });
-
-    if (job.release_mbid) {
+    const deps = { db: this.db, config: this.config, mb: this.mb };
+    const job = await finishDownload(deps, jobId, sourcePath);
+    if (job?.release_mbid) {
       await this.enqueueAlbumRemainder(job.release_mbid, job.recording_mbid);
     }
   }
 
   async enqueueAlbumRemainder(releaseMbid: string, exceptMbid: string) {
     try {
-      const release = await this.mb.getRelease(releaseMbid);
-      const mbids = release.tracks.map((t) => t.recordingMbid);
-      const owned = ownedMbids(this.db, mbids);
-      for (const t of release.tracks) {
-        if (t.recordingMbid === exceptMbid) continue;
-        if (owned.has(t.recordingMbid)) continue;
-        if (findActiveByMbid(this.db, t.recordingMbid)) continue;
-        const existingReady = findByMbid(this.db, t.recordingMbid);
-        if (existingReady) continue;
-        insertJob(this.db, {
-          id: randomUUID(),
-          recording_mbid: t.recordingMbid,
-          release_mbid: releaseMbid,
-          title: t.title,
-          artist: release.artist,
-          album: release.title,
-          duration_sec: t.lengthSec,
-          priority: 80,
-          status: "queued",
-        });
-      }
+      await enqueueReleaseTracks(this.db, this.mb, releaseMbid, { exceptMbid });
     } catch (err) {
       addEvent(this.db, {
         recording_mbid: exceptMbid,

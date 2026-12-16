@@ -32,6 +32,7 @@ export async function scanLibrary(db: Db, libraryPath: string): Promise<{ scanne
         path,
         title: meta.common.title ?? null,
         artist: meta.common.artist ?? null,
+        artist_mbid: meta.common.musicbrainz_artistid?.[0] ?? null,
         album: meta.common.album ?? null,
         duration_sec: meta.format.duration != null ? Math.round(meta.format.duration) : null,
         format: (meta.format.container || meta.format.codec || extname(path).slice(1)).toLowerCase(),

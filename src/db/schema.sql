@@ -12,6 +12,7 @@ CREATE TABLE IF NOT EXISTS tracks (
   path TEXT UNIQUE NOT NULL,
   title TEXT,
   artist TEXT,
+  artist_mbid TEXT,
   album TEXT,
   duration_sec INTEGER,
   format TEXT,
@@ -25,6 +26,9 @@ CREATE TABLE IF NOT EXISTS tracks (
 
 CREATE INDEX IF NOT EXISTS idx_tracks_mbid ON tracks(recording_mbid);
 CREATE INDEX IF NOT EXISTS idx_tracks_release ON tracks(release_mbid);
+CREATE INDEX IF NOT EXISTS idx_tracks_sort
+  ON tracks(status, artist COLLATE NOCASE, album COLLATE NOCASE, title COLLATE NOCASE);
+CREATE INDEX IF NOT EXISTS idx_tracks_created ON tracks(created_at);
 
 CREATE TABLE IF NOT EXISTS jobs (
   id TEXT PRIMARY KEY,
@@ -89,9 +93,19 @@ CREATE TABLE IF NOT EXISTS playlist_tracks (
   release_mbid TEXT,
   title TEXT,
   artist_name TEXT,
+  artist_mbid TEXT,
+  duration_sec INTEGER,
   position INTEGER NOT NULL,
   PRIMARY KEY (playlist_id, recording_mbid),
   FOREIGN KEY (playlist_id) REFERENCES playlists(id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_playlist_tracks_pos ON playlist_tracks(playlist_id, position);
+
+CREATE TABLE IF NOT EXISTS play_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  recording_mbid TEXT NOT NULL,
+  played_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_play_history_mbid ON play_history(recording_mbid);

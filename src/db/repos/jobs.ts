@@ -111,3 +111,36 @@ export function updateJob(
     id,
   );
 }
+
+const IN_CHUNK = 400;
+
+/** Active and failed jobs for a set of recordings, oldest first. */
+export function jobsForMbids(db: Db, mbids: string[]): JobRow[] {
+  const out: JobRow[] = [];
+  for (let i = 0; i < mbids.length; i += IN_CHUNK) {
+    const chunk = mbids.slice(i, i + IN_CHUNK);
+    const placeholders = chunk.map(() => "?").join(",");
+    const rows = db
+      .prepare(
+        `SELECT * FROM jobs
+         WHERE recording_mbid IN (${placeholders})
+           AND status IN ('queued','searching','downloading','validating','failed')
+         ORDER BY updated_at ASC, created_at ASC`,
+      )
+      .all(...chunk) as JobRow[];
+    out.push(...rows);
+  }
+  return out;
+}
+
+/** Jobs still running plus the ones that ended in the last two minutes. */
+export function listDownloads(db: Db): JobRow[] {
+  return db
+    .prepare(
+      `SELECT * FROM jobs
+       WHERE status IN ('queued','searching','downloading','validating')
+          OR updated_at >= datetime('now', '-120 seconds')
+       ORDER BY priority ASC, created_at ASC LIMIT 200`,
+    )
+    .all() as JobRow[];
+}
