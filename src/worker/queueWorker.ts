@@ -5,9 +5,11 @@ import type { AppConfig } from "../config.js";
 import type { MusicBrainzClient } from "../discovery/musicbrainz.js";
 import type { SlskdClient } from "../download/slskdClient.js";
 import { rankCandidates } from "../download/ranker.js";
+import { nextSearchAtSql, searchBackoffMs } from "../download/searchBackoff.js";
+import { queryForAttempt } from "../download/searchQueries.js";
 import { getJsonSetting } from "../db/repos/settings.js";
 import { findByMbid } from "../db/repos/tracks.js";
-import { getJob, listQueued, requeueInterrupted, updateJob } from "../db/repos/jobs.js";
+import { getJob, listSearchable, requeueInterrupted, updateJob } from "../db/repos/jobs.js";
 import { addEvent } from "../db/repos/events.js";
 import { stagingPathFor } from "../validate/promote.js";
 import { enqueueReleaseTracks } from "./albumEnqueue.js";
@@ -66,11 +68,32 @@ export class QueueWorker {
   }
 
   private async kickNext() {
-    const jobs = listQueued(this.db).filter((j) => j.status === "queued");
+    const jobs = listSearchable(this.db);
     if (jobs.length === 0) return;
     if ([...this.active.values()].length >= 2) return;
     const job = jobs[0];
     await this.processJob(job.id);
+  }
+
+  /** After a miss: stay queued, next query + backoff. Never terminal for no_candidates. */
+  private scheduleSearchRetry(jobId: string, searchCount: number) {
+    const job = getJob(this.db, jobId);
+    if (!job || job.status === "failed" || job.status === "ready") return;
+    const delay = searchBackoffMs(searchCount);
+    updateJob(this.db, jobId, {
+      status: "queued",
+      error: "no_candidates",
+      progress: 0,
+      attempt: 0,
+      search_count: searchCount,
+      next_search_at: nextSearchAtSql(Date.now(), delay),
+    });
+    addEvent(this.db, {
+      job_id: jobId,
+      recording_mbid: job.recording_mbid,
+      type: "search_retry",
+      message: `no candidates; next search in ${Math.round(delay / 1000)}s (count ${searchCount})`,
+    });
   }
 
   private async processJob(jobId: string) {
@@ -81,41 +104,54 @@ export class QueueWorker {
         status: "ready",
         progress: 1,
         stream_url: `/api/media/${job.recording_mbid}`,
+        error: null,
+        next_search_at: null,
       });
       return;
     }
 
-    updateJob(this.db, jobId, { status: "searching", progress: 0.05 });
+    const searchCount = job.search_count ?? 0;
+    const query = queryForAttempt(
+      { artist: job.artist, album: job.album, title: job.title },
+      searchCount,
+    );
+
+    updateJob(this.db, jobId, {
+      status: "searching",
+      progress: 0.05,
+      error: null,
+      next_search_at: null,
+    });
     addEvent(this.db, {
       job_id: jobId,
       recording_mbid: job.recording_mbid,
       type: "search",
-      message: "searching slskd",
+      message: `searching slskd: ${query}`,
     });
 
-    const query = [job.artist, job.album, job.title].filter(Boolean).join(" ");
     try {
-      const { candidates } = await this.slskd.search(query || job.title || job.recording_mbid);
+      const { candidates } = await this.slskd.search(query);
+      const latest = getJob(this.db, jobId);
+      if (!latest || latest.status === "failed") return;
       const ranked = rankCandidates(candidates, {
         formats: this.formats(),
         minBitrate: this.minBitrate(),
-        expectedDurationSec: job.duration_sec,
+        expectedDurationSec: latest.duration_sec,
       });
-      const attempt = job.attempt;
+      const attempt = latest.attempt;
       const pick = ranked[attempt];
       if (!pick) {
-        updateJob(this.db, jobId, {
-          status: "failed",
-          error: "no_candidates",
-          progress: 1,
-        });
+        this.scheduleSearchRetry(jobId, searchCount + 1);
         return;
       }
       await this.slskd.download(pick.username, pick.filename, pick.size);
+      if (getJob(this.db, jobId)?.status === "failed") return;
       updateJob(this.db, jobId, {
         status: "downloading",
         progress: 0.1,
         attempt: attempt + 1,
+        error: null,
+        next_search_at: null,
       });
       this.active.set(jobId, {
         jobId,
@@ -126,9 +162,13 @@ export class QueueWorker {
         lastProgressAt: Date.now(),
       });
     } catch (err) {
-      updateJob(this.db, jobId, {
-        status: "failed",
-        error: err instanceof Error ? err.message : String(err),
+      // Network / slskd blips: keep looking after backoff.
+      this.scheduleSearchRetry(jobId, searchCount + 1);
+      addEvent(this.db, {
+        job_id: jobId,
+        recording_mbid: job.recording_mbid,
+        type: "search_error",
+        message: err instanceof Error ? err.message : String(err),
       });
     }
   }
@@ -162,7 +202,7 @@ export class QueueWorker {
     const downloads = await this.slskd.listDownloads();
     for (const [jobId, active] of this.active) {
       const job = getJob(this.db, jobId);
-      if (!job) {
+      if (!job || job.status === "failed" || job.status === "ready") {
         this.active.delete(jobId);
         continue;
       }
@@ -179,7 +219,7 @@ export class QueueWorker {
         active.lastProgressAt = Date.now();
       }
       updateJob(this.db, jobId, {
-        progress: Math.min(0.9, 0.1 + pct / 100 * 0.8),
+        progress: Math.min(0.9, 0.1 + (pct / 100) * 0.8),
       });
 
       const completed =
@@ -191,9 +231,10 @@ export class QueueWorker {
         if (match) await this.slskd.cancel(active.username, match.id);
         this.active.delete(jobId);
         if (job.attempt < this.config.maxAttempts) {
-          updateJob(this.db, jobId, { status: "queued", error: "stuck_retry" });
+          updateJob(this.db, jobId, { status: "queued", error: "stuck_retry", next_search_at: null });
         } else {
-          updateJob(this.db, jobId, { status: "failed", error: "stuck_timeout" });
+          // Exhausted peers for this query — try a different query rather than dying.
+          this.scheduleSearchRetry(jobId, (job.search_count ?? 0) + 1);
         }
         continue;
       }
@@ -201,20 +242,14 @@ export class QueueWorker {
       if (!completed) continue;
 
       const source =
-        typeof completed === "string"
-          ? completed
-          : this.findCompletedFile(active.filename);
+        typeof completed === "string" ? completed : this.findCompletedFile(active.filename);
       this.active.delete(jobId);
       if (!source || !existsSync(source)) {
-        // Fake/test path: copy from fixture name into staging if present in STAGING
         const stagedGuess = stagingPathFor(this.config.STAGING_DIR, active.filename);
         if (existsSync(stagedGuess)) {
           await this.finishWithFile(jobId, stagedGuess);
         } else {
-          updateJob(this.db, jobId, {
-            status: "failed",
-            error: "completed_file_missing",
-          });
+          this.scheduleSearchRetry(jobId, (job.search_count ?? 0) + 1);
         }
         continue;
       }
