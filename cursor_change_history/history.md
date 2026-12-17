@@ -29,3 +29,6 @@
 
 7b. Prompt: (follow-up) Last.fm similar APIs returned Pro Required (error 33) with the supplied key.
 7b. Operation: Explore and related shelves fall back to MusicBrainz artist-rels (plus one hop for "Something different"); HttpLastFm treats error 33 as empty. Scrobble still needs LASTFM_API_SECRET + Connect; discovery no longer depends on Last.fm Pro.
+
+8. Prompt: Merge everything into main; make README more descriptive with pictures like SoulSync for LLMs.
+8. Operation: Confirmed all feature/fix branches already ancestors of main. Expanded README (SoulSync-style: why, at-a-glance, screenshots, config, HTTP map, architecture, agent conventions). Added docs/images/*.png live captures (home, explore, album, downloads, library, settings). Branch docs/readme-for-llms then merge to main; delete merged local feature branches.
