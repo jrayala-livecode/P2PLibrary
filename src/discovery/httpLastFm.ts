@@ -69,6 +69,8 @@ export class HttpLastFm implements LastFmClient {
     const res = await this.fetchFn(url);
     if (!res.ok) throw new Error(`lastfm ${method} ${res.status}`);
     const json = (await res.json()) as { error?: number; message?: string };
+    // Error 33 = API key lacks Last.fm Pro; treat as empty so MusicBrainz can fill in.
+    if (json.error === 33) return null;
     if (json.error) throw new Error(`lastfm ${method}: ${json.message ?? json.error}`);
     return json;
   }
@@ -92,7 +94,7 @@ export class HttpLastFm implements LastFmClient {
 
   async similarArtists(name: string): Promise<LfArtist[]> {
     const json = (await this.get("artist.getSimilar", { artist: name, limit: "40" })) as any;
-    if (!json) return [];
+    if (!json?.similarartists) return [];
     return (json.similarartists?.artist ?? []).map((a: any) => ({
       name: a.name,
       mbid: a.mbid || null,
@@ -103,7 +105,7 @@ export class HttpLastFm implements LastFmClient {
 
   async similarAlbums(artist: string, album: string): Promise<LfAlbum[]> {
     const json = (await this.get("album.getSimilar", { artist, album, limit: "20" })) as any;
-    if (!json) return [];
+    if (!json?.similaralbums) return [];
     return (json.similaralbums?.album ?? []).map((a: any) => ({
       name: a.name,
       artist: a.artist?.name ?? a.artist ?? "",
@@ -115,7 +117,7 @@ export class HttpLastFm implements LastFmClient {
 
   async similarTracks(artist: string, title: string): Promise<LfTrack[]> {
     const json = (await this.get("track.getSimilar", { artist, track: title, limit: "20" })) as any;
-    if (!json) return [];
+    if (!json?.similartracks) return [];
     return (json.similartracks?.track ?? []).map((t: any) => ({
       name: t.name,
       artist: t.artist?.name ?? t.artist ?? "",

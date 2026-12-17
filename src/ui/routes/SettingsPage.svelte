@@ -137,7 +137,7 @@
       <p data-testid="lastfm-user">Connected as <strong>{lastfm.user}</strong>. Plays are scrobbled after half the song or four minutes.</p>
       <button type="button" class="btn btn-ghost" data-testid="lastfm-disconnect" onclick={disconnectLastFm}>Disconnect</button>
     {:else if !lastfm.canConnect}
-      <p class="muted" data-testid="lastfm-nosecret">Discovery works. Add LASTFM_API_SECRET and reconnect to scrobble.</p>
+      <p class="muted" data-testid="lastfm-nosecret">Add LASTFM_API_SECRET to scrobble. Similar-artist API needs a Last.fm Pro key; without it the app uses MusicBrainz relations.</p>
     {:else if pendingToken}
       <p class="muted">Authorise P2PLibrary in the Last.fm tab, then continue here.</p>
       <button type="button" class="btn btn-primary" data-testid="lastfm-finish" disabled={lastfmBusy} onclick={finishLastFm}>I've authorised</button>

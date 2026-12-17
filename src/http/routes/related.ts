@@ -9,7 +9,7 @@ import { isNotFound } from "../../discovery/mbErrors.js";
 export function registerRelatedRoutes(app: Hono, s: AppServices) {
   app.get("/api/artists/:mbid/related", async (c) => {
     const artist = await s.mb.getArtist(c.req.param("mbid"));
-    const related = await relatedFor(s.db, s.lastfm, { artist: artist.name });
+    const related = await relatedFor(s.db, s.lastfm, { artist: artist.name, artistMbid: artist.id }, s.mb);
     // Prefer Last.fm for this shelf; drop artists already on the MB "Fans also like" list.
     const fans = new Set(artist.suggestedArtists.map((a) => a.name.toLowerCase()));
     return c.json({
@@ -22,14 +22,14 @@ export function registerRelatedRoutes(app: Hono, s: AppServices) {
   app.get("/api/library/albums/:key/related", async (c) => {
     const album = await libraryAlbumDetail(s.db, s.mb, c.req.param("key"), { ownedOnly: true });
     if (!album) return c.json({ error: "not_found" }, 404);
-    return c.json(await relatedFor(s.db, s.lastfm, { artist: album.artistName, album: album.title }));
+    return c.json(await relatedFor(s.db, s.lastfm, { artist: album.artistName, artistMbid: album.artistMbid, album: album.title }, s.mb));
   });
 
   app.get("/api/releases/:mbid/related", async (c) => {
     try {
       const release = await s.mb.getRelease(c.req.param("mbid"));
       return c.json(
-        await relatedFor(s.db, s.lastfm, { artist: release.artist, album: release.title }),
+        await relatedFor(s.db, s.lastfm, { artist: release.artist, artistMbid: release.artistMbid, album: release.title }, s.mb),
       );
     } catch (err) {
       if (isNotFound(err)) return c.json({ error: "not_found" }, 404);
@@ -71,9 +71,10 @@ export function registerRelatedRoutes(app: Hono, s: AppServices) {
     ]);
     const related = await relatedFor(s.db, s.lastfm, {
       artist: track.artistName,
+      artistMbid: track.artistMbid,
       album: track.albumTitle,
       title: track.title,
-    });
+    }, s.mb);
     return c.json({ track, ...related });
   });
 
@@ -81,15 +82,19 @@ export function registerRelatedRoutes(app: Hono, s: AppServices) {
     const mbid = c.req.param("mbid");
     const local = findByMbid(s.db, mbid);
     let artist = local?.artist ?? null;
+    let artistMbid = local?.artist_mbid ?? null;
     let title = local?.title ?? null;
     let album = local?.album ?? null;
     if (!artist || !title) {
       const rec = await s.mb.getRecording(mbid);
       if (!rec) return c.json({ error: "not_found" }, 404);
       artist = rec.artist;
+      artistMbid = rec.artistMbid ?? null;
       title = rec.title;
       album = rec.releaseTitle ?? null;
     }
-    return c.json(await relatedFor(s.db, s.lastfm, { artist, album, title }));
+    return c.json(
+      await relatedFor(s.db, s.lastfm, { artist, album, title, artistMbid }, s.mb),
+    );
   });
 }
