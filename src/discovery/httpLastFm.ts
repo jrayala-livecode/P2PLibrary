@@ -127,6 +127,30 @@ export class HttpLastFm implements LastFmClient {
     }));
   }
 
+  async artistImage(opts: { mbid?: string | null; name?: string | null }): Promise<string | null> {
+    const params: Record<string, string> = {};
+    if (opts.mbid) params.mbid = opts.mbid;
+    else if (opts.name) params.artist = opts.name;
+    else return null;
+    const json = (await this.get("artist.getInfo", params)) as any;
+    return imageOf(json?.artist?.image) ?? null;
+  }
+
+  async albumImage(opts: {
+    mbid?: string | null;
+    artist?: string | null;
+    album?: string | null;
+  }): Promise<string | null> {
+    const params: Record<string, string> = {};
+    if (opts.mbid) params.mbid = opts.mbid;
+    else if (opts.artist && opts.album) {
+      params.artist = opts.artist;
+      params.album = opts.album;
+    } else return null;
+    const json = (await this.get("album.getInfo", params)) as any;
+    return imageOf(json?.album?.image) ?? null;
+  }
+
   async authToken(): Promise<string> {
     const json = (await this.get("auth.getToken", {}, true)) as { token?: string };
     if (!json?.token) throw new Error("lastfm_token_failed");

@@ -32,3 +32,6 @@
 
 8. Prompt: Merge everything into main; make README more descriptive with pictures like SoulSync for LLMs.
 8. Operation: Confirmed all feature/fix branches already ancestors of main. Expanded README (SoulSync-style: why, at-a-glance, screenshots, config, HTTP map, architecture, agent conventions). Added docs/images/*.png live captures (home, explore, album, downloads, library, settings). Branch docs/readme-for-llms then merge to main; delete merged local feature branches.
+
+10. Prompt: suggestion/album/artist images flaky — multi-source + disk cache.
+10. Operation: feature/art-multi-source-cache — ArtworkService resolves on demand (CAA → Last.fm → iTunes for albums; MB/Wikidata/Commons → Wikipedia → Last.fm → iTunes for artists), stores bytes under DATA_DIR/art, /api/art serves locally with long Cache-Control. Artist endpoint no longer cache-only. Tests artDisk/artworkResolve; e2e art fake returns bytes.

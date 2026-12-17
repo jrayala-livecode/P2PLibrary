@@ -53,7 +53,7 @@ export function registerSearchRoutes(app: Hono, s: AppServices) {
     const items: ArtistItem[] = page.items.map((a) => ({
       artistMbid: a.id,
       name: a.name,
-      imageUrl: artistImageUrl(a.id),
+      imageUrl: artistImageUrl(a.id, a.name),
       disambiguation: a.disambiguation,
       trackCount: null,
       albumCount: null,

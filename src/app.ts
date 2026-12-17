@@ -5,7 +5,7 @@ import { resolve } from "node:path";
 import type { AppConfig } from "./config.js";
 import { openDb, type Db } from "./db/client.js";
 import { HttpMusicBrainz, type MusicBrainzClient } from "./discovery/musicbrainz.js";
-import { ArtworkService } from "./discovery/artwork.js";
+import { ArtworkService, defaultArtDir } from "./discovery/artwork.js";
 import { FakeLastFm, HttpLastFm, type LastFmClient } from "./discovery/lastfm.js";
 import { HttpSlskdClient, type SlskdClient } from "./download/slskdClient.js";
 import { QueueWorker } from "./worker/queueWorker.js";
@@ -55,12 +55,27 @@ export async function createApp(opts: CreateAppOptions) {
   const slskd =
     opts.slskd ??
     new HttpSlskdClient(config.SLSKD_URL, config.SLSKD_API_KEY);
-  const art = opts.art ?? new ArtworkService(db, config.userAgent);
   const lastfm =
     opts.lastfm ??
     (config.LASTFM_API_KEY
       ? new HttpLastFm(config.LASTFM_API_KEY, config.LASTFM_API_SECRET)
       : new FakeLastFm({}, false, false));
+  const art =
+    opts.art ??
+    new ArtworkService({
+      db,
+      userAgent: config.userAgent,
+      artDir: defaultArtDir(config.DATA_DIR),
+      lastfm,
+      albumHint: async (mbid, kind) => {
+        try {
+          const rel = await mb.getRelease(mbid, kind);
+          return rel ? { artist: rel.artist, title: rel.title } : null;
+        } catch {
+          return null;
+        }
+      },
+    });
   const scrobble = new ScrobbleService(db, lastfm);
 
   const worker = new QueueWorker(db, config, slskd, mb);

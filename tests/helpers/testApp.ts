@@ -3,18 +3,15 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../../src/app.js";
 import { loadConfig } from "../../src/config.js";
-import type { ArtworkService } from "../../src/discovery/artwork.js";
 import { FakeMusicBrainz } from "../../src/discovery/musicbrainz.js";
 import type { FakeMbData } from "../../src/discovery/fakeMusicBrainz.js";
 import { FakeLastFm, type FakeLfData } from "../../src/discovery/fakeLastFm.js";
 import { FakeSlskdClient } from "../../src/download/slskdClient.js";
 import { upsertTrack } from "../../src/db/repos/tracks.js";
 import type { Db } from "../../src/db/client.js";
+import { fakeArt } from "./fakeArt.js";
 
-export const fakeArt = {
-  coverForRelease: async (mbid: string) => `https://img.test/release/${mbid}.jpg`,
-  coverForReleaseGroup: async () => null,
-} as unknown as ArtworkService;
+export { fakeArt };
 
 /** App wired to fakes on a throwaway SQLite file; no worker, watcher or static files. */
 export async function createTestApp(mbData: FakeMbData = {}, lfData: FakeLfData = {}) {
