@@ -45,6 +45,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   error TEXT,
   slskd_search_id TEXT,
   attempt INTEGER NOT NULL DEFAULT 0,
+  search_count INTEGER NOT NULL DEFAULT 0,
+  next_search_at TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );

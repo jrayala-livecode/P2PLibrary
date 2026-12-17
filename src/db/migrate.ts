@@ -11,4 +11,6 @@ export function migrate(db: Database.Database) {
   ensureColumn(db, "tracks", "artist_mbid", "TEXT");
   ensureColumn(db, "playlist_tracks", "artist_mbid", "TEXT");
   ensureColumn(db, "playlist_tracks", "duration_sec", "INTEGER");
+  ensureColumn(db, "jobs", "search_count", "INTEGER NOT NULL DEFAULT 0");
+  ensureColumn(db, "jobs", "next_search_at", "TEXT");
 }

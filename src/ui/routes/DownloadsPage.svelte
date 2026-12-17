@@ -41,6 +41,11 @@
     await downloadTrack(item);
     await load();
   }
+
+  async function cancel(item: DownloadItem) {
+    await api(`/api/jobs/${item.jobId}/cancel`, { method: "POST" });
+    await load();
+  }
 </script>
 
 <section data-testid="downloads-page">
@@ -70,7 +75,13 @@
     {#if data.active.length}
       <ul data-testid="downloads-active">
         {#each data.active as item (item.jobId)}
-          <DownloadRow {item} note={statusText(item)} />
+          <DownloadRow {item} note={statusText(item)}>
+            {#snippet action()}
+              <button type="button" class="btn btn-ghost" data-testid="download-cancel" onclick={() => cancel(item)}>
+                Stop
+              </button>
+            {/snippet}
+          </DownloadRow>
         {/each}
       </ul>
     {:else}

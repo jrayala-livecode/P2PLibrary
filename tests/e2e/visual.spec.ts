@@ -63,7 +63,7 @@ test("downloads", async ({ page, request }) => {
     data: { id: "v-run", recordingMbid: "v-1", title: "Halfway Song", status: "downloading", progress: 0.5 },
   });
   await request.post("/e2e/job", {
-    data: { id: "v-fail", recordingMbid: "v-3", title: "Lost Song", status: "failed", error: "no_candidates" },
+    data: { id: "v-fail", recordingMbid: "v-3", title: "Lost Song", status: "failed", error: "cancelled" },
   });
   await page.goto("/downloads");
   await expect(page.getByTestId("downloads-failed")).toBeVisible();

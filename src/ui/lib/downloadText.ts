@@ -1,9 +1,13 @@
 import type { DownloadItem } from "./items";
 
 /** What a download is doing right now, in plain words. */
-export function statusText(d: Pick<DownloadItem, "status" | "progress">): string {
+export function statusText(d: Pick<DownloadItem, "status" | "progress" | "error">): string {
   switch (d.status) {
     case "queued":
+      if (d.error === "no_candidates") {
+        return "Nobody sharing yet — will try another search.";
+      }
+      if (d.error === "stuck_retry") return "Download stalled — trying again.";
       return "Waiting for its turn";
     case "searching":
       return "Looking for it on Soulseek…";
@@ -26,6 +30,7 @@ export function percent(progress: number): number {
 /** Why a download failed, without the internal error code. */
 export function failureText(error: string | null): string {
   const code = error ?? "";
+  if (code === "cancelled") return "Stopped looking for this song.";
   if (code === "no_candidates") return "Nobody on Soulseek is sharing this song right now.";
   if (code.startsWith("duration_mismatch")) return "The file found was a different version of the song.";
   if (code.startsWith("stuck")) return "The download stopped moving.";

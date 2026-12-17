@@ -32,3 +32,6 @@
 
 8. Prompt: Merge everything into main; make README more descriptive with pictures like SoulSync for LLMs.
 8. Operation: Confirmed all feature/fix branches already ancestors of main. Expanded README (SoulSync-style: why, at-a-glance, screenshots, config, HTTP map, architecture, agent conventions). Added docs/images/*.png live captures (home, explore, album, downloads, library, settings). Branch docs/readme-for-llms then merge to main; delete merged local feature branches.
+
+9. Prompt: not found downloads should keep scanning / try different queries until found.
+9. Operation: feature/retry-until-found — buildSearchQueries + searchBackoff; jobs.search_count/next_search_at; queueWorker schedules no_candidates retries with query cycle + backoff instead of terminal fail; POST /api/jobs/:id/cancel; Downloads Stop + still-looking copy; tests unit/integration/e2e. Reasoning: a single artist+album+title miss is often a query/shape issue or temporary share gap, not a permanent absence.
