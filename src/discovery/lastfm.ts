@@ -1,0 +1,40 @@
+export type LfArtist = { name: string; mbid: string | null; match: number; imageUrl: string | null };
+export type LfAlbum = { name: string; artist: string; mbid: string | null; match: number; imageUrl: string | null };
+export type LfTrack = {
+  name: string;
+  artist: string;
+  mbid: string | null;
+  match: number;
+  durationSec: number | null;
+};
+
+export type LfNowPlaying = {
+  artist: string;
+  track: string;
+  album?: string | null;
+  durationSec?: number | null;
+  mbid?: string | null;
+};
+
+export type LfScrobble = LfNowPlaying & { startedAt: number };
+
+export type LfSession = { key: string; name: string };
+
+/** Last.fm lookups and scrobbling. Public methods work with only an API key. */
+export interface LastFmClient {
+  enabled: boolean;
+  /** Auth and scrobble need a secret and a user session. */
+  canScrobble: boolean;
+  similarArtists(name: string): Promise<LfArtist[]>;
+  similarAlbums(artist: string, album: string): Promise<LfAlbum[]>;
+  similarTracks(artist: string, title: string): Promise<LfTrack[]>;
+  authToken(): Promise<string>;
+  authUrl(token: string): string;
+  sessionFromToken(token: string): Promise<LfSession>;
+  updateNowPlaying(sessionKey: string, play: LfNowPlaying): Promise<void>;
+  scrobble(sessionKey: string, play: LfScrobble): Promise<void>;
+}
+
+export { HttpLastFm } from "./httpLastFm.js";
+export { FakeLastFm } from "./fakeLastFm.js";
+export { lastFmSig } from "./lastfmSig.js";

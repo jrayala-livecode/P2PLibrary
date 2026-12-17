@@ -17,6 +17,12 @@ test.beforeEach(async ({ request }) => {
   await resetServer(request);
 });
 
+test("explore discovery", async ({ page }) => {
+  await page.goto("/explore");
+  await expect(page.getByTestId("you-might-like")).toBeVisible();
+  await shot(page, "explore");
+});
+
 test("home", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("home-page")).toBeVisible();

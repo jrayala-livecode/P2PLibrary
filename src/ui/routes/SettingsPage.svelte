@@ -13,17 +13,58 @@
     shareReminder: string;
   };
 
+  type LastFmStatus = { enabled: boolean; canConnect: boolean; user: string | null };
+
   let settings = $state<Settings | null>(null);
   let formats = $state<string[]>([]);
   let minBitrate = $state(192);
   let saved = $state(false);
   let scanning = $state(false);
+  let lastfm = $state<LastFmStatus | null>(null);
+  let lastfmBusy = $state(false);
+  let pendingToken = $state<string | null>(null);
 
   onMount(async () => {
     settings = await api<Settings>("/api/settings");
     formats = settings.formats;
     minBitrate = settings.minBitrate;
+    lastfm = await api<LastFmStatus>("/api/lastfm/status");
   });
+
+  async function connectLastFm() {
+    lastfmBusy = true;
+    try {
+      const res = await api<{ token: string; url: string }>("/api/lastfm/connect", { method: "POST" });
+      pendingToken = res.token;
+      window.open(res.url, "_blank", "noopener");
+    } catch {
+      toast("Could not start Last.fm login", "error");
+    }
+    lastfmBusy = false;
+  }
+
+  async function finishLastFm() {
+    if (!pendingToken) return;
+    lastfmBusy = true;
+    try {
+      const res = await api<{ user: string }>("/api/lastfm/complete", {
+        method: "POST",
+        body: JSON.stringify({ token: pendingToken }),
+      });
+      pendingToken = null;
+      lastfm = await api<LastFmStatus>("/api/lastfm/status");
+      toast(`Connected as ${res.user}`);
+    } catch {
+      toast("Last.fm did not finish connecting. Authorise the app, then try again.", "error");
+    }
+    lastfmBusy = false;
+  }
+
+  async function disconnectLastFm() {
+    await api("/api/lastfm/disconnect", { method: "POST" });
+    lastfm = await api<LastFmStatus>("/api/lastfm/status");
+    toast("Last.fm disconnected");
+  }
 
   const unused = $derived((settings?.availableFormats ?? []).filter((f) => !formats.includes(f)));
 
@@ -88,6 +129,22 @@
       step="32"
       bind:value={minBitrate}
     />
+
+    <h2>Last.fm</h2>
+    {#if !lastfm?.enabled}
+      <p class="muted" data-testid="lastfm-missing">Add LASTFM_API_KEY to the server .env to enable discovery and scrobbling.</p>
+    {:else if lastfm.user}
+      <p data-testid="lastfm-user">Connected as <strong>{lastfm.user}</strong>. Plays are scrobbled after half the song or four minutes.</p>
+      <button type="button" class="btn btn-ghost" data-testid="lastfm-disconnect" onclick={disconnectLastFm}>Disconnect</button>
+    {:else if !lastfm.canConnect}
+      <p class="muted" data-testid="lastfm-nosecret">Discovery works. Add LASTFM_API_SECRET and reconnect to scrobble.</p>
+    {:else if pendingToken}
+      <p class="muted">Authorise P2PLibrary in the Last.fm tab, then continue here.</p>
+      <button type="button" class="btn btn-primary" data-testid="lastfm-finish" disabled={lastfmBusy} onclick={finishLastFm}>I've authorised</button>
+    {:else}
+      <p class="muted">Scrobble what you play and power “You might like”.</p>
+      <button type="button" class="btn btn-primary" data-testid="lastfm-connect" disabled={lastfmBusy} onclick={connectLastFm}>Connect Last.fm</button>
+    {/if}
 
     <h2>Paths</h2>
     <dl>

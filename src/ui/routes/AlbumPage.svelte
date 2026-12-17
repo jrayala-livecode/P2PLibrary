@@ -5,7 +5,7 @@
   import { cached, cacheEpoch, invalidate } from "../lib/cache.svelte";
   import { downloads } from "../lib/downloads.svelte";
   import { longDuration, plural } from "../lib/format";
-  import type { AlbumDetail } from "../lib/items";
+  import type { AlbumDetail, AlbumItem, ArtistItem, TrackItem } from "../lib/items";
   import { playback } from "../lib/playback.svelte";
   import { formatRoute, type AlbumSource } from "../lib/routes";
   import { downloadRelease } from "../lib/trackActions";
@@ -15,12 +15,14 @@
   import LoadError from "../components/LoadError.svelte";
   import PageHeader from "../components/PageHeader.svelte";
   import SkeletonRow from "../components/SkeletonRow.svelte";
+  import RelatedShelves from "../components/RelatedShelves.svelte";
   import TrackList from "../components/TrackList.svelte";
 
   let { id, source }: { id: string; source: AlbumSource } = $props();
 
   let album = $state<AlbumDetail | null>(null);
   let failed = $state<{ busy: boolean } | null>(null);
+  let related = $state<{ artists: ArtistItem[]; albums: AlbumItem[]; tracks: TrackItem[] } | null>(null);
   let shownFor = "";
 
   $effect(() => {
@@ -67,6 +69,22 @@
   const seconds = $derived(tracks.reduce((sum, t) => sum + (t.durationSec ?? 0), 0));
   const shuffle = () =>
     playback.playTracks(playable, Math.floor(Math.random() * playable.length), { shuffle: true });
+
+  $effect(() => {
+    id;
+    source;
+    related = null;
+    let stale = false;
+    const url =
+      source === "release-group"
+        ? `/api/releases/${encodeURIComponent(id)}/related`
+        : `/api/library/albums/${encodeURIComponent(id)}/related`;
+    cached<NonNullable<typeof related>>(url).then(
+      (d) => { if (!stale) related = d; },
+      () => { if (!stale) related = { artists: [], albums: [], tracks: [] }; },
+    );
+    return () => (stale = true);
+  });
 </script>
 
 <section data-testid="album-page">
@@ -130,6 +148,9 @@
       <div data-testid="album-extras">
         <TrackList tracks={extras} label="Other songs filed under {album.title}" />
       </div>
+    {/if}
+    {#if related}
+      <RelatedShelves artists={related.artists} albums={related.albums} tracks={related.tracks} />
     {/if}
   {/if}
 </section>

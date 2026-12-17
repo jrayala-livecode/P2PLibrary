@@ -10,6 +10,7 @@ export type Route =
   | { name: "library"; tab: LibraryTab; sort: string; q: string }
   | { name: "artist"; id: string }
   | { name: "album"; id: string; source: AlbumSource }
+  | { name: "song"; id: string }
   | { name: "playlist"; id: string }
   | { name: "downloads" }
   | { name: "review" }
@@ -54,6 +55,8 @@ export function parseRoute(pathname: string, search = ""): Route {
     case "album":
       if (a === "rg" && b) return { name: "album", id: b, source: "release-group" };
       return a ? { name: "album", id: a, source: "release" } : { name: "home" };
+    case "song":
+      return a ? { name: "song", id: a } : { name: "home" };
     case "playlist":
       return a ? { name: "playlist", id: a } : { name: "home" };
     case "downloads":
@@ -86,6 +89,8 @@ export function formatRoute(r: Route): string {
     case "album":
       if (r.source === "library") return `/library/album/${seg(r.id)}`;
       return r.source === "release-group" ? `/album/rg/${seg(r.id)}` : `/album/${seg(r.id)}`;
+    case "song":
+      return `/song/${seg(r.id)}`;
     case "playlist":
       return `/playlist/${seg(r.id)}`;
     default:
@@ -106,6 +111,8 @@ export function sectionOf(r: Route): Section {
       return "library";
     case "album":
       return r.source === "library" ? "library" : "explore";
+    case "song":
+      return "explore";
     default:
       return "explore";
   }

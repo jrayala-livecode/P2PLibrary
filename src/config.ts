@@ -31,6 +31,8 @@ const envSchema = z.object({
   HOST: z.string().default("0.0.0.0"),
   PORT: z.coerce.number().default(8787),
   NODE_ENV: z.string().default("development"),
+  LASTFM_API_KEY: z.string().default(""),
+  LASTFM_API_SECRET: z.string().default(""),
 });
 
 export type AppConfig = z.infer<typeof envSchema> & {

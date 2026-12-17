@@ -6,12 +6,14 @@ import type { AppConfig } from "./config.js";
 import { openDb, type Db } from "./db/client.js";
 import { HttpMusicBrainz, type MusicBrainzClient } from "./discovery/musicbrainz.js";
 import { ArtworkService } from "./discovery/artwork.js";
+import { FakeLastFm, HttpLastFm, type LastFmClient } from "./discovery/lastfm.js";
 import { HttpSlskdClient, type SlskdClient } from "./download/slskdClient.js";
 import { QueueWorker } from "./worker/queueWorker.js";
 import { registerRoutes } from "./http/routes.js";
 import { watchLibrary } from "./library/watcher.js";
 import { scanLibrary } from "./library/scanner.js";
 import { getJsonSetting, setJsonSetting } from "./db/repos/settings.js";
+import { ScrobbleService } from "./scrobble/service.js";
 
 export type AppServices = {
   config: AppConfig;
@@ -20,6 +22,8 @@ export type AppServices = {
   slskd: SlskdClient;
   worker: QueueWorker;
   art: ArtworkService;
+  lastfm: LastFmClient;
+  scrobble: ScrobbleService;
 };
 
 export type CreateAppOptions = {
@@ -27,6 +31,7 @@ export type CreateAppOptions = {
   mb?: MusicBrainzClient;
   slskd?: SlskdClient;
   art?: ArtworkService;
+  lastfm?: LastFmClient;
   skipWorker?: boolean;
   skipWatch?: boolean;
   skipInitialScan?: boolean;
@@ -51,6 +56,12 @@ export async function createApp(opts: CreateAppOptions) {
     opts.slskd ??
     new HttpSlskdClient(config.SLSKD_URL, config.SLSKD_API_KEY);
   const art = opts.art ?? new ArtworkService(db, config.userAgent);
+  const lastfm =
+    opts.lastfm ??
+    (config.LASTFM_API_KEY
+      ? new HttpLastFm(config.LASTFM_API_KEY, config.LASTFM_API_SECRET)
+      : new FakeLastFm({}, false, false));
+  const scrobble = new ScrobbleService(db, lastfm);
 
   const worker = new QueueWorker(db, config, slskd, mb);
   if (!opts.skipWorker) worker.start();
@@ -62,7 +73,7 @@ export async function createApp(opts: CreateAppOptions) {
     ? { close: async () => {} }
     : watchLibrary(db, config.LIBRARY_PATH);
 
-  const services: AppServices = { config, db, mb, slskd, worker, art };
+  const services: AppServices = { config, db, mb, slskd, worker, art, lastfm, scrobble };
   const app = new Hono();
   registerRoutes(app, services);
 

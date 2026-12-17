@@ -7,6 +7,7 @@
   import Art from "../components/Art.svelte";
   import ArtistCard from "../components/ArtistCard.svelte";
   import CollectionActions from "../components/CollectionActions.svelte";
+  import RelatedShelves from "../components/RelatedShelves.svelte";
   import Icon from "../components/Icon.svelte";
   import LoadError from "../components/LoadError.svelte";
   import Shelf from "../components/Shelf.svelte";
@@ -28,9 +29,21 @@
 
   let { id }: { id: string } = $props();
 
+  let related = $state<{ artists: import("../lib/items").ArtistItem[]; albums: import("../lib/items").AlbumItem[]; tracks: import("../lib/items").TrackItem[] } | null>(null);
   let artist = $state<Artist | null>(null);
   let failed = $state<{ busy: boolean } | null>(null);
   let attempt = $state(0);
+  $effect(() => {
+    id;
+    related = null;
+    let stale = false;
+    cached<NonNullable<typeof related>>(`/api/artists/${encodeURIComponent(id)}/related`).then(
+      (d) => { if (!stale) related = d; },
+      () => { if (!stale) related = { artists: [], albums: [], tracks: [] }; },
+    );
+    return () => (stale = true);
+  });
+
   let allSongs = $state(false);
   let fullBio = $state(false);
 
@@ -156,6 +169,14 @@
       <Shelf title="Fans also like" testid="artist-suggested">
         {#each artist.suggestedArtists as other (other.artistMbid)}<ArtistCard artist={other} />{/each}
       </Shelf>
+    {/if}
+    {#if related}
+      <RelatedShelves
+        artists={related.artists}
+        albums={related.albums}
+        tracks={related.tracks}
+        artistTitle="You might like"
+      />
     {/if}
   {/if}
 </section>

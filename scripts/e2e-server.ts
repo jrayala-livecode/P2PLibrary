@@ -6,6 +6,7 @@ import { loadConfig } from "../src/config.js";
 import { insertJob, updateJob } from "../src/db/repos/jobs.js";
 import type { ArtworkService } from "../src/discovery/artwork.js";
 import { FakeMusicBrainz } from "../src/discovery/musicbrainz.js";
+import { FakeLastFm } from "../src/discovery/fakeLastFm.js";
 import { FakeSlskdClient } from "../src/download/slskdClient.js";
 import { buildCatalog, coverSvg, IDS } from "./e2e/catalog.js";
 import { resetState, seedLibrary } from "./e2e/seed.js";
@@ -54,10 +55,38 @@ const art = {
 } as unknown as ArtworkService;
 
 const mb = new FakeMusicBrainz(buildCatalog());
+const lastfm = new FakeLastFm({
+  similarArtists: {
+    "*": [
+      { name: "Kindred Band", mbid: "kindred-1", match: 0.8, imageUrl: "/e2e/art/kindred.svg" },
+      { name: "Nearby Act", mbid: "nearby-1", match: 0.55, imageUrl: "/e2e/art/nearby.svg" },
+      { name: "Obscure Act", mbid: "obscure-1", match: 0.03, imageUrl: "/e2e/art/obscure.svg" },
+    ],
+    "test artist": [
+      { name: "Kindred Band", mbid: "kindred-1", match: 0.8, imageUrl: "/e2e/art/kindred.svg" },
+      { name: "Obscure Act", mbid: "obscure-1", match: 0.03, imageUrl: null },
+    ],
+  },
+  similarAlbums: {
+    "player artist|playable album": [
+      { name: "Cousin Album", artist: "Player Artist", mbid: "cousin-rg", match: 0.6, imageUrl: null },
+    ],
+  },
+  similarTracks: {
+    "player artist|playable 1": [
+      { name: "Sibling Song", artist: "Player Artist", mbid: "sib-1", match: 0.7, durationSec: 2 },
+    ],
+    "player artist|long song": [
+      { name: "Sibling Song", artist: "Player Artist", mbid: "sib-1", match: 0.7, durationSec: 2 },
+    ],
+  },
+});
+
 
 const { app, services, mountStatic } = await createApp({
   config,
   mb,
+  lastfm,
   slskd,
   art,
   skipWatch: true,

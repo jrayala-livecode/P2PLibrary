@@ -81,7 +81,11 @@
         <Art url={track.coverUrl} label={track.albumTitle ?? track.title} size={40} eager />
       </button>
       <div class="meta">
-        <div class="title ellipsis" data-testid="player-title">{track.title}</div>
+        <a
+          class="title ellipsis link"
+          data-testid="player-title"
+          href={formatRoute({ name: "song", id: track.recordingMbid })}>{track.title}</a
+        >
         <div class="sub ellipsis">
           {#if waiting}
             <span class="status" class:failed={playback.status === "failed"}>{waiting}</span> ·

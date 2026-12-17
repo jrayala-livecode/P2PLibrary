@@ -6,6 +6,7 @@ import { loadConfig } from "../../src/config.js";
 import type { ArtworkService } from "../../src/discovery/artwork.js";
 import { FakeMusicBrainz } from "../../src/discovery/musicbrainz.js";
 import type { FakeMbData } from "../../src/discovery/fakeMusicBrainz.js";
+import { FakeLastFm, type FakeLfData } from "../../src/discovery/fakeLastFm.js";
 import { FakeSlskdClient } from "../../src/download/slskdClient.js";
 import { upsertTrack } from "../../src/db/repos/tracks.js";
 import type { Db } from "../../src/db/client.js";
@@ -16,7 +17,7 @@ export const fakeArt = {
 } as unknown as ArtworkService;
 
 /** App wired to fakes on a throwaway SQLite file; no worker, watcher or static files. */
-export async function createTestApp(mbData: FakeMbData = {}) {
+export async function createTestApp(mbData: FakeMbData = {}, lfData: FakeLfData = {}) {
   const root = mkdtempSync(join(tmpdir(), "p2p-app-"));
   const dirs = ["lib", "incoming", "staging", "quarantine", "data"].map((d) => join(root, d));
   for (const d of dirs) mkdirSync(d, { recursive: true });
@@ -30,9 +31,11 @@ export async function createTestApp(mbData: FakeMbData = {}) {
     SLSKD_API_KEY: "x",
   });
   const mb = new FakeMusicBrainz(mbData);
+  const lastfm = new FakeLastFm(lfData);
   const created = await createApp({
     config,
     mb,
+    lastfm,
     slskd: new FakeSlskdClient([], "none.wav"),
     art: fakeArt,
     skipWorker: true,
@@ -46,6 +49,8 @@ export async function createTestApp(mbData: FakeMbData = {}) {
     app: created.app,
     db: created.services.db,
     mb,
+    lastfm,
+    scrobble: created.services.scrobble,
     get: async <T = any>(path: string) => (await created.app.request(path)).json() as Promise<T>,
     send: (method: string, path: string, body?: unknown) =>
       created.app.request(path, {

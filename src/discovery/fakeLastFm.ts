@@ -1,0 +1,61 @@
+import type {
+  LastFmClient,
+  LfAlbum,
+  LfArtist,
+  LfNowPlaying,
+  LfScrobble,
+  LfSession,
+  LfTrack,
+} from "./lastfm.js";
+
+export type FakeLfData = {
+  similarArtists?: Record<string, LfArtist[]>;
+  similarAlbums?: Record<string, LfAlbum[]>;
+  similarTracks?: Record<string, LfTrack[]>;
+};
+
+/** In-memory Last.fm for tests; scrobble calls are recorded. */
+export class FakeLastFm implements LastFmClient {
+  public nowPlaying: LfNowPlaying[] = [];
+  public scrobbles: LfScrobble[] = [];
+  public sessions: LfSession[] = [];
+  private tokenN = 0;
+
+  constructor(
+    private readonly data: FakeLfData = {},
+    public enabled = true,
+    public canScrobble = true,
+  ) {}
+
+  async similarArtists(name: string) {
+    const key = name.toLowerCase();
+    if (this.data.similarArtists?.[key]) return this.data.similarArtists[key];
+    // Default pool so Explore seeds work for any library artist name in tests.
+    if (this.data.similarArtists?.["*"]) return this.data.similarArtists["*"];
+    return [];
+  }
+  async similarAlbums(artist: string, album: string) {
+    return this.data.similarAlbums?.[`${artist.toLowerCase()}|${album.toLowerCase()}`] ?? [];
+  }
+  async similarTracks(artist: string, title: string) {
+    return this.data.similarTracks?.[`${artist.toLowerCase()}|${title.toLowerCase()}`] ?? [];
+  }
+  async authToken() {
+    this.tokenN += 1;
+    return `token-${this.tokenN}`;
+  }
+  authUrl(token: string) {
+    return `https://www.last.fm/api/auth/?api_key=fake&token=${token}`;
+  }
+  async sessionFromToken(token: string) {
+    const session = { key: `sk-${token}`, name: "testuser" };
+    this.sessions.push(session);
+    return session;
+  }
+  async updateNowPlaying(_sk: string, play: LfNowPlaying) {
+    this.nowPlaying.push(play);
+  }
+  async scrobble(_sk: string, play: LfScrobble) {
+    this.scrobbles.push(play);
+  }
+}

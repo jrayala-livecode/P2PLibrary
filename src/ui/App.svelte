@@ -27,6 +27,7 @@
   import ReviewPage from "./routes/ReviewPage.svelte";
   import SearchAllPage from "./routes/SearchAllPage.svelte";
   import SettingsPage from "./routes/SettingsPage.svelte";
+  import SongPage from "./routes/SongPage.svelte";
 
   let shareWarning = $state("");
   const route = $derived(router.route);
@@ -84,6 +85,8 @@
             <ArtistPage id={route.id} />
           {:else if route.name === "album"}
             <AlbumPage id={route.id} source={route.source} />
+          {:else if route.name === "song"}
+            <SongPage id={route.id} />
           {:else if route.name === "playlist"}
             <PlaylistPage id={route.id} />
           {:else if route.name === "downloads"}

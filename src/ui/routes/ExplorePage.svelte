@@ -2,10 +2,10 @@
   import { isBusy } from "../lib/api";
   import { cached } from "../lib/cache.svelte";
   import type { AlbumItem, ArtistItem, TrackItem } from "../lib/items";
+  import { artistHref } from "../lib/albumActions";
   import type { Page } from "../lib/pageLoader";
   import { clearSearches, recentSearches, rememberSearch } from "../lib/recentSearches";
   import { formatRoute, SEARCH_KINDS, type SearchKind } from "../lib/routes";
-  import { artistHref } from "../lib/albumActions";
   import AlbumCard from "../components/AlbumCard.svelte";
   import Art from "../components/Art.svelte";
   import ArtistCard from "../components/ArtistCard.svelte";
@@ -26,6 +26,32 @@
   let errors = $state<Partial<Record<SearchKind, { busy: boolean }>>>({});
   let attempt = $state(0);
   let recent = $state(recentSearches());
+  let seed = $state<{
+    youMightLike: ArtistItem[];
+    somethingDifferent: ArtistItem | null;
+    available: boolean;
+  } | null>(null);
+
+  $effect(() => {
+    if (q.trim()) {
+      seed = null;
+      return;
+    }
+    let stale = false;
+    cached<{
+      youMightLike: ArtistItem[];
+      somethingDifferent: ArtistItem | null;
+      available: boolean;
+    }>("/api/explore").then(
+      (data) => {
+        if (!stale) seed = data;
+      },
+      () => {
+        if (!stale) seed = { youMightLike: [], somethingDifferent: null, available: false };
+      },
+    );
+    return () => (stale = true);
+  });
 
   $effect(() => {
     const term = q.trim();
@@ -75,6 +101,18 @@
       Search the MusicBrainz catalog. Songs you do not own yet are greyed out; playing one
       downloads it.
     </p>
+    {#if seed?.youMightLike.length}
+      <Shelf title="You might like" testid="you-might-like">
+        {#each seed.youMightLike as artist (artist.artistMbid ?? artist.name)}
+          <ArtistCard {artist} />
+        {/each}
+      </Shelf>
+    {/if}
+    {#if seed?.somethingDifferent}
+      <Shelf title="Something different" testid="something-different">
+        <ArtistCard artist={seed.somethingDifferent} />
+      </Shelf>
+    {/if}
     {#if recent.length}
       <div class="recent">
         <h2>Recent searches</h2>

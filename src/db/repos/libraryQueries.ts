@@ -104,6 +104,20 @@ export function pageArtists(db: Db, query: PageQuery<never> = {}): Page<ArtistRo
   return { total: total.c, offset, items };
 }
 
+/** A few artists from the library, in a random order, for discovery seeds. */
+export function randomArtists(db: Db, limit = 8): ArtistRow[] {
+  return db
+    .prepare(
+      `SELECT MIN(${ARTIST_NAME}) AS artist_name, MAX(artist_mbid) AS artist_mbid,
+              COUNT(*) AS track_count,
+              COUNT(DISTINCT COALESCE(release_mbid, album)) AS album_count
+       FROM tracks WHERE ${OWNED} AND ${ARTIST_NAME} != ''
+       GROUP BY ${ARTIST_NAME} COLLATE NOCASE
+       ORDER BY RANDOM() LIMIT ?`,
+    )
+    .all(limit) as ArtistRow[];
+}
+
 /** Every artist name in list order; small enough to scan for the jump bar. */
 export function artistNames(db: Db): string[] {
   const rows = db

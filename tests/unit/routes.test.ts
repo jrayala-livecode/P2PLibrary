@@ -19,6 +19,7 @@ const ROUTES: Array<[string, Route]> = [
   ["/artist/abc", { name: "artist", id: "abc" }],
   ["/album/abc", { name: "album", id: "abc", source: "release" }],
   ["/album/rg/abc", { name: "album", id: "abc", source: "release-group" }],
+  ["/song/rec1", { name: "song", id: "rec1" }],
   ["/playlist/p1", { name: "playlist", id: "p1" }],
   ["/downloads", { name: "downloads" }],
   ["/review", { name: "review" }],

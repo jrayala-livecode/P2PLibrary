@@ -132,10 +132,32 @@ function setVolume(value: number) {
   localStorage.setItem(VOLUME_KEY, String(volume));
 }
 
+let lastScrobbleAt = 0;
+
+function reportScrobble(pos: number) {
+  const track = queue.current?.track;
+  if (!track || Date.now() - lastScrobbleAt < 5000) return;
+  lastScrobbleAt = Date.now();
+  void api("/api/scrobble/progress", {
+    method: "POST",
+    body: JSON.stringify({
+      recordingMbid: track.recordingMbid,
+      artist: track.artistName,
+      track: track.title,
+      album: track.albumTitle,
+      durationSec: duration || track.durationSec,
+      positionSec: pos,
+    }),
+  }).catch(() => {});
+}
+
 function attach(el: HTMLAudioElement) {
   audio = el;
   el.volume = volume;
-  el.addEventListener("timeupdate", () => (position = el.currentTime));
+  el.addEventListener("timeupdate", () => {
+    position = el.currentTime;
+    reportScrobble(el.currentTime);
+  });
   el.addEventListener("durationchange", () => {
     if (Number.isFinite(el.duration) && el.duration > 0) duration = el.duration;
   });
