@@ -26,3 +26,6 @@
 
 7. Prompt: Discovery + Last.fm scrobble + production (You might like, related shelves, song page, scrobble, push to prod).
 7. Operation: Last.fm adapter (HttpLastFm/FakeLastFm, api_sig), config LASTFM_API_KEY/SECRET, ScrobbleService (now playing + 50%/4min), Settings Connect flow. GET /api/explore seeds You might like + Something different from library artists via artist.getSimilar. Related shelves on artist/album/song + Now Playing; new Song page and route. Tests: unit lastfmSig/exploreSeed/scrobble gate, integration explore-lastfm, e2e explore-discovery, visual baselines. Reasoning: collection-aware discovery without reinventing recommendations; Last.fm similar scores give both close and vague picks.
+
+7b. Prompt: (follow-up) Last.fm similar APIs returned Pro Required (error 33) with the supplied key.
+7b. Operation: Explore and related shelves fall back to MusicBrainz artist-rels (plus one hop for "Something different"); HttpLastFm treats error 33 as empty. Scrobble still needs LASTFM_API_SECRET + Connect; discovery no longer depends on Last.fm Pro.
