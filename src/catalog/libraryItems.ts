@@ -67,7 +67,7 @@ export function artistItemFromRow(row: ArtistRow): ArtistItem {
   return {
     artistMbid: row.artist_mbid,
     name: row.artist_name,
-    imageUrl: artistImageUrl(row.artist_mbid),
+    imageUrl: artistImageUrl(row.artist_mbid, row.artist_name),
     disambiguation: null,
     trackCount: row.track_count,
     albumCount: row.album_count,

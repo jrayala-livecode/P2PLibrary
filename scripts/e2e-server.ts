@@ -48,10 +48,18 @@ slskd.download = async (username, filename, size) => {
   copyFileSync(sample, join(incoming, destName));
 };
 
-/** Covers come from this server, so the suite needs no network. */
+/** Covers served as bytes from /api/art — no external network. */
+const artFile = (mbid: string) => ({
+  body: Buffer.from(coverSvg(mbid)),
+  contentType: "image/svg+xml",
+  rel: `e2e/${mbid}.svg`,
+});
 const art = {
-  coverForRelease: async (mbid: string) => `/e2e/art/${mbid}.svg`,
-  coverForReleaseGroup: async (mbid: string) => `/e2e/art/${mbid}.svg`,
+  coverForRelease: async (mbid: string) => `/api/art/release/${mbid}`,
+  coverForReleaseGroup: async (mbid: string) => `/api/art/release-group/${mbid}`,
+  getRelease: async (mbid: string) => artFile(mbid),
+  getReleaseGroup: async (mbid: string) => artFile(mbid),
+  getArtist: async (mbid: string) => artFile(mbid),
 } as unknown as ArtworkService;
 
 const mb = new FakeMusicBrainz(buildCatalog());
