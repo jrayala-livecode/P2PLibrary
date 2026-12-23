@@ -12,6 +12,8 @@ export type FakeLfData = {
   similarArtists?: Record<string, LfArtist[]>;
   similarAlbums?: Record<string, LfAlbum[]>;
   similarTracks?: Record<string, LfTrack[]>;
+  tags?: Record<string, string[]>;
+  listeners?: Record<string, number>;
 };
 
 /** In-memory Last.fm for tests; scrobble calls are recorded. */
@@ -39,6 +41,16 @@ export class FakeLastFm implements LastFmClient {
   }
   async similarTracks(artist: string, title: string) {
     return this.data.similarTracks?.[`${artist.toLowerCase()}|${title.toLowerCase()}`] ?? [];
+  }
+  async topTags(opts: { artist: string; track?: string | null }) {
+    const key = opts.track
+      ? `${opts.artist.toLowerCase()}|${opts.track.toLowerCase()}`
+      : opts.artist.toLowerCase();
+    return this.data.tags?.[key] ?? this.data.tags?.["*"] ?? [];
+  }
+  async artistListeners(opts: { artist: string }) {
+    const hit = this.data.listeners?.[opts.artist.toLowerCase()];
+    return hit ?? null;
   }
   async authToken() {
     this.tokenN += 1;
