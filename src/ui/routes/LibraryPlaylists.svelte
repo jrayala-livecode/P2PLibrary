@@ -5,11 +5,20 @@
   import { router } from "../lib/router.svelte";
   import { toast } from "../lib/toast.svelte";
   import PlaylistCard from "../components/PlaylistCard.svelte";
+  import IconButton from "../components/IconButton.svelte";
+  import RadioBlock from "../components/RadioBlock.svelte";
+  import RadioModeModal from "../components/RadioModeModal.svelte";
+  import { loadRadio, radio, setRadioMode, type RadioMode } from "../lib/radio.svelte";
 
   let { q }: { q: string } = $props();
 
   let playlists = $state<PlaylistSummary[] | null>(null);
   let name = $state("");
+  let modeOpen = $state(false);
+
+  $effect(() => {
+    void loadRadio();
+  });
 
   $effect(() => {
     cacheEpoch();
@@ -35,6 +44,27 @@
   }
 </script>
 
+<div class="modebar">
+  <IconButton
+    icon="mode"
+    label="Mode"
+    data-testid="radio-mode"
+    style="color: {radio.color}"
+    onclick={() => (modeOpen = true)}
+  />
+</div>
+<RadioBlock />
+{#if modeOpen}
+  <RadioModeModal
+    mode={radio.mode}
+    onClose={() => (modeOpen = false)}
+    onPick={(next: RadioMode) => {
+      modeOpen = false;
+      void setRadioMode(next);
+    }}
+  />
+{/if}
+
 <form class="create" onsubmit={create}>
   <input
     class="field"
@@ -58,6 +88,11 @@
 {/if}
 
 <style>
+  .modebar {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: var(--space-2);
+  }
   .create {
     display: flex;
     gap: var(--space-2);

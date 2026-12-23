@@ -72,6 +72,8 @@ const lastfm = new FakeLastFm({
       { name: "Cousin Album", artist: "Player Artist", mbid: "cousin-rg", match: 0.6, imageUrl: null },
     ],
   },
+  tags: { "*": ["rock", "energetic"] },
+  listeners: { "test artist": 800, "player artist": 50000, "pager band": 12000 },
   similarTracks: {
     "player artist|playable 1": [
       { name: "Sibling Song", artist: "Player Artist", mbid: "sib-1", match: 0.7, durationSec: 2 },

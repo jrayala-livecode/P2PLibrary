@@ -109,3 +109,22 @@ CREATE TABLE IF NOT EXISTS play_history (
 );
 
 CREATE INDEX IF NOT EXISTS idx_play_history_mbid ON play_history(recording_mbid);
+
+CREATE TABLE IF NOT EXISTS radio_tracks (
+  position INTEGER PRIMARY KEY,
+  recording_mbid TEXT NOT NULL,
+  release_mbid TEXT,
+  title TEXT,
+  artist_name TEXT,
+  artist_mbid TEXT,
+  album_title TEXT,
+  duration_sec INTEGER,
+  slot TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS artist_tags (
+  artist_key TEXT PRIMARY KEY,
+  tags_json TEXT NOT NULL,
+  listeners INTEGER,
+  fetched_at INTEGER NOT NULL
+);

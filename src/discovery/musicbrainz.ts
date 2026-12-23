@@ -91,6 +91,8 @@ export interface MusicBrainzClient {
   getRecording(mbid: string): Promise<MbRecording | null>;
   /** Artist image only when already cached; never triggers a network lookup. */
   cachedArtistImage(mbid: string): string | null;
+  /** Genre and tag names for an artist. Empty when MusicBrainz has none. */
+  artistTags(mbid: string): Promise<string[]>;
 }
 
 export { HttpMusicBrainz } from "./httpMusicBrainz.js";

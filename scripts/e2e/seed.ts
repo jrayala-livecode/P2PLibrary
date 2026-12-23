@@ -85,7 +85,8 @@ export function seedLibrary(db: Db, library: string) {
 export function resetState(db: Db, library: string, incoming: string) {
   db.exec(
     `DELETE FROM playlist_tracks; DELETE FROM playlists; DELETE FROM play_history;
-     DELETE FROM jobs; DELETE FROM review_items;`,
+     DELETE FROM jobs; DELETE FROM review_items; DELETE FROM radio_tracks;
+     DELETE FROM artist_tags; DELETE FROM settings WHERE key = 'radio_mode';`,
   );
   db.prepare("DELETE FROM tracks WHERE recording_mbid IN (?, ?, ?)").run(
     IDS.MISSING,

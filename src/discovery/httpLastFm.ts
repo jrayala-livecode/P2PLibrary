@@ -127,6 +127,31 @@ export class HttpLastFm implements LastFmClient {
     }));
   }
 
+  async topTags(opts: { artist: string; track?: string | null; mbid?: string | null }): Promise<string[]> {
+    const params: Record<string, string> = {};
+    if (opts.mbid && !opts.track) params.mbid = opts.mbid;
+    else params.artist = opts.artist;
+    if (opts.track) params.track = opts.track;
+    const method = opts.track ? "track.getTopTags" : "artist.getTopTags";
+    const json = (await this.get(method, params).catch(() => null)) as {
+      toptags?: { tag?: Array<{ name?: string; count?: number }> };
+    } | null;
+    const tags = json?.toptags?.tag ?? [];
+    return tags
+      .filter((t) => t.name && (t.count == null || Number(t.count) > 0))
+      .slice(0, 8)
+      .map((t) => String(t.name).toLowerCase());
+  }
+
+  async artistListeners(opts: { artist: string; mbid?: string | null }): Promise<number | null> {
+    const params: Record<string, string> = opts.mbid ? { mbid: opts.mbid } : { artist: opts.artist };
+    const json = (await this.get("artist.getInfo", params).catch(() => null)) as {
+      artist?: { stats?: { listeners?: string } };
+    } | null;
+    const n = Number(json?.artist?.stats?.listeners);
+    return Number.isFinite(n) ? n : null;
+  }
+
   async authToken(): Promise<string> {
     const json = (await this.get("auth.getToken", {}, true)) as { token?: string };
     if (!json?.token) throw new Error("lastfm_token_failed");

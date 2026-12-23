@@ -32,3 +32,6 @@
 
 8. Prompt: Merge everything into main; make README more descriptive with pictures like SoulSync for LLMs.
 8. Operation: Confirmed all feature/fix branches already ancestors of main. Expanded README (SoulSync-style: why, at-a-glance, screenshots, config, HTTP map, architecture, agent conventions). Added docs/images/*.png live captures (home, explore, album, downloads, library, settings). Branch docs/readme-for-llms then merge to main; delete merged local feature branches.
+
+9. Prompt: Auto mood playlist. Implement the plan as specified.
+9. Operation: Web auto playlist on the Playlists tab. Mode picker (exploratory, basic, conservative) matches Last.fm and MusicBrainz tags, spaces artists, and in non-conservative modes ends with one queued download. Playback drops a song that is still missing and refills. Manual playlists unchanged. Tests: radioPick, radio API, Playwright radio spec. verify:done green.

@@ -14,6 +14,8 @@ import { watchLibrary } from "./library/watcher.js";
 import { scanLibrary } from "./library/scanner.js";
 import { getJsonSetting, setJsonSetting } from "./db/repos/settings.js";
 import { ScrobbleService } from "./scrobble/service.js";
+import { RadioService } from "./radio/service.js";
+import { resolvePlay } from "./playback/resolver.js";
 
 export type AppServices = {
   config: AppConfig;
@@ -24,6 +26,7 @@ export type AppServices = {
   art: ArtworkService;
   lastfm: LastFmClient;
   scrobble: ScrobbleService;
+  radio: RadioService;
 };
 
 export type CreateAppOptions = {
@@ -62,8 +65,11 @@ export async function createApp(opts: CreateAppOptions) {
       ? new HttpLastFm(config.LASTFM_API_KEY, config.LASTFM_API_SECRET)
       : new FakeLastFm({}, false, false));
   const scrobble = new ScrobbleService(db, lastfm);
-
   const worker = new QueueWorker(db, config, slskd, mb);
+  const radio = new RadioService(db, lastfm, mb, async (input) => {
+    await resolvePlay(db, mb, { ...input, priority: 50 });
+    void worker.tick();
+  });
   if (!opts.skipWorker) worker.start();
 
   if (!opts.skipInitialScan) {
@@ -73,7 +79,7 @@ export async function createApp(opts: CreateAppOptions) {
     ? { close: async () => {} }
     : watchLibrary(db, config.LIBRARY_PATH);
 
-  const services: AppServices = { config, db, mb, slskd, worker, art, lastfm, scrobble };
+  const services: AppServices = { config, db, mb, slskd, worker, art, lastfm, scrobble, radio };
   const app = new Hono();
   registerRoutes(app, services);
 
