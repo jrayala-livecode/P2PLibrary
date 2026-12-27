@@ -4,6 +4,8 @@ import type { TrackItem } from "./items";
 import { announceTrack, installMediaHandlers } from "./mediaSession";
 import { queue } from "./queue.svelte";
 import { prefetch, resolveStream, Superseded } from "./resolve";
+import { continueRadio } from "./radioFollow";
+import { radio } from "./radio.svelte";
 import { toast } from "./toast.svelte";
 
 export type PlaybackStatus =
@@ -56,6 +58,11 @@ async function load() {
   const { track } = item;
   duration = track.durationSec ?? 0;
   status = "resolving";
+  // Auto playlist: a song that is still missing is dropped, not waited on.
+  if (radio.following && track.availability !== "owned") {
+    void leaveRadio(track.recordingMbid, mine);
+    return;
+  }
   if (track.availability !== "owned") downloads.poke();
   try {
     const url = await resolveStream(
@@ -89,7 +96,28 @@ async function load() {
   }
 }
 
+function leaveRadio(recordingMbid: string, mine: number) {
+  return continueRadio(
+    recordingMbid,
+    () => mine === token,
+    () => void load(),
+    () => {
+      status = "failed";
+      error = "Could not continue the playlist";
+    },
+    () => {
+      status = "idle";
+      playing = false;
+    },
+  );
+}
+
 function advance(auto: boolean) {
+  const current = queue.current?.track;
+  if (radio.following && current) {
+    void leaveRadio(current.recordingMbid, token);
+    return;
+  }
   const next = queue.nextIndex(auto);
   if (next == null) {
     playing = false;
@@ -210,9 +238,10 @@ export const playback = {
   prev,
   setVolume,
   next: () => advance(false),
-  playTracks(tracks: TrackItem[], start = 0, opts: { shuffle?: boolean } = {}) {
+  playTracks(tracks: TrackItem[], start = 0, opts: { shuffle?: boolean; radio?: boolean } = {}) {
     if (tracks.length === 0) return;
     failsInARow = 0;
+    radio.follow(Boolean(opts.radio));
     queue.set(tracks, start, opts);
     void load();
   },

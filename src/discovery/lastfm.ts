@@ -36,6 +36,10 @@ export interface LastFmClient {
     artist?: string | null;
     album?: string | null;
   }): Promise<string | null>;
+  /** Genre and mood tags, strongest first. Empty when Last.fm has none. */
+  topTags(opts: { artist: string; track?: string | null; mbid?: string | null }): Promise<string[]>;
+  /** Listener count, or null when Last.fm does not say. */
+  artistListeners(opts: { artist: string; mbid?: string | null }): Promise<number | null>;
   authToken(): Promise<string>;
   authUrl(token: string): string;
   sessionFromToken(token: string): Promise<LfSession>;

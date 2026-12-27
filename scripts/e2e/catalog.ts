@@ -125,6 +125,7 @@ export function buildCatalog(): FakeMbData {
         score: 100,
         bio: "Test Artist is a fictional band used for e2e coverage of bios and suggestions.",
         imageUrl: "/e2e/art/artist-1.svg",
+        tags: ["rock", "energetic"],
         suggested: [{ id: IDS.ARTIST_B, name: "Suggested Act" }],
       },
       {
@@ -135,8 +136,21 @@ export function buildCatalog(): FakeMbData {
         imageUrl: "/e2e/art/artist-2.svg",
         suggested: [{ id: IDS.ARTIST, name: "Test Artist" }],
       },
-      { id: IDS.ARTIST_PLAYER, name: "Player Artist", score: 80, imageUrl: "/e2e/art/artist-player.svg" },
-      { id: IDS.ARTIST_PAGER, name: "Pager Band", score: 80, imageUrl: "/e2e/art/artist-pager.svg" },
+      {
+        id: IDS.ARTIST_PLAYER,
+        name: "Player Artist",
+        score: 80,
+        imageUrl: "/e2e/art/artist-player.svg",
+        tags: ["rock", "energetic"],
+        suggested: [{ id: IDS.ARTIST, name: "Test Artist" }],
+      },
+      {
+        id: IDS.ARTIST_PAGER,
+        name: "Pager Band",
+        score: 80,
+        imageUrl: "/e2e/art/artist-pager.svg",
+        tags: ["rock", "energetic"],
+      },
       ...Array.from({ length: 30 }, (_, i) => ({
         id: `pager-art-${pad(i + 1)}`,
         name: `Pager Artist ${pad(i + 1)}`,

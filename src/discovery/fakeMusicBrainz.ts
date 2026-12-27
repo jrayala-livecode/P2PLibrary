@@ -18,6 +18,7 @@ export type FakeMbData = {
     bio?: string;
     imageUrl?: string | null;
     suggested?: Array<{ id: string; name: string }>;
+    tags?: string[];
   }>;
   recordings?: Array<{
     id: string;
@@ -181,5 +182,10 @@ export class FakeMusicBrainz implements MusicBrainzClient {
 
   cachedArtistImage(mbid: string): string | null {
     return (this.data.artists ?? []).find((a) => a.id === mbid)?.imageUrl ?? null;
+  }
+
+  async artistTags(mbid: string): Promise<string[]> {
+    this.gate();
+    return (this.data.artists ?? []).find((a) => a.id === mbid)?.tags ?? [];
   }
 }

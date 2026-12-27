@@ -46,6 +46,21 @@ export class HttpMusicBrainz implements MusicBrainzClient {
     return cachedArtistImage(this.t, mbid);
   }
 
+  async artistTags(mbid: string): Promise<string[]> {
+    try {
+      const json = await this.t.getJson(
+        `artist/${mbid}?inc=genres+tags&fmt=json`,
+        `artist:tags:${mbid}`,
+      );
+      const names = [...(json.genres ?? []), ...(json.tags ?? [])]
+        .map((t: { name?: string }) => t.name?.toLowerCase())
+        .filter((n: string | undefined): n is string => Boolean(n));
+      return [...new Set(names)].slice(0, 8);
+    } catch {
+      return [];
+    }
+  }
+
   /** Official release of a group when there is one, otherwise its first release. */
   private async releaseOfGroup(mbid: string): Promise<any> {
     const rg = await this.t.getJson(

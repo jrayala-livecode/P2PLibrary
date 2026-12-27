@@ -38,3 +38,6 @@
 
 10. Prompt: suggestion/album/artist images flaky — multi-source + disk cache.
 10. Operation: feature/art-multi-source-cache — ArtworkService resolves on demand (CAA → Last.fm → iTunes for albums; MB/Wikidata/Commons → Wikipedia → Last.fm → iTunes for artists), stores bytes under DATA_DIR/art, /api/art serves locally with long Cache-Control. Artist endpoint no longer cache-only. Tests artDisk/artworkResolve; e2e art fake returns bytes.
+
+11. Prompt: Auto mood playlist. Implement the plan as specified.
+11. Operation: Web auto playlist on the Playlists tab. Mode picker (exploratory, basic, conservative) matches Last.fm and MusicBrainz tags, spaces artists, and in non-conservative modes ends with one queued download. Playback drops a song that is still missing and refills. Manual playlists unchanged. Tests: radioPick, radio API, Playwright radio spec. verify:done green.

@@ -13,6 +13,7 @@
   import VirtualTrackList from "../components/VirtualTrackList.svelte";
   import LibraryArtists from "./LibraryArtists.svelte";
   import LibraryPlaylists from "./LibraryPlaylists.svelte";
+  import { loadRadio, radio } from "../lib/radio.svelte";
 
   type LibraryRoute = Extract<Route, { name: "library" }>;
 
@@ -57,6 +58,10 @@
 
   const go = (patch: Partial<LibraryRoute>) => router.replace({ ...route, ...patch });
 
+  $effect(() => {
+    if (route.tab === "playlists") void loadRadio();
+  });
+
   function onFilter() {
     clearTimeout(timer);
     timer = setTimeout(() => go({ q: filter.trim() }), FILTER_DEBOUNCE_MS);
@@ -69,7 +74,14 @@
   <div class="bar">
     <div class="chips" role="group" aria-label="Library section">
       {#each LIBRARY_TABS as tab (tab)}
-        <Chip selected={tab === route.tab} onclick={() => go({ tab, sort: DEFAULT_SORT })}>
+        <Chip
+          selected={tab === route.tab}
+          data-testid={tab === "playlists" ? "tab-playlists" : undefined}
+          style={tab === "playlists" && route.tab === "playlists"
+            ? `background:${radio.color};color:#111`
+            : undefined}
+          onclick={() => go({ tab, sort: DEFAULT_SORT })}
+        >
           {TAB_LABEL[tab]}
         </Chip>
       {/each}

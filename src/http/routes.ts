@@ -9,6 +9,7 @@ import { registerLibraryRoutes } from "./routes/library.js";
 import { registerMonitorRoutes } from "./routes/monitor.js";
 import { registerPlaybackRoutes } from "./routes/playback.js";
 import { registerPlaylistRoutes } from "./routes/playlists.js";
+import { registerRadioRoutes } from "./routes/radio.js";
 import { registerRelatedRoutes } from "./routes/related.js";
 import { registerReviewRoutes } from "./routes/review.js";
 import { registerSearchRoutes } from "./routes/search.js";
@@ -28,6 +29,7 @@ export function registerRoutes(app: Hono, s: AppServices) {
   registerLastFmRoutes(app, s);
   registerHomeRoutes(app, s);
   registerPlaylistRoutes(app, s);
+  registerRadioRoutes(app, s);
   registerPlaybackRoutes(app, s);
   registerMonitorRoutes(app, s);
   registerReviewRoutes(app, s);
