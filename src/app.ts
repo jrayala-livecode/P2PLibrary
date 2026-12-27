@@ -84,7 +84,9 @@ export async function createApp(opts: CreateAppOptions) {
   registerRoutes(app, services);
 
   const mountStatic = () => {
-    const uiDist = resolve(process.cwd(), "dist/ui");
+    const uiDist = process.env.P2P_UI_DIST
+      ? resolve(process.env.P2P_UI_DIST)
+      : resolve(process.cwd(), "dist/ui");
     if (!existsSync(uiDist)) return;
     app.use("/*", serveStatic({ root: uiDist }));
     app.get("*", serveStatic({ path: resolve(uiDist, "index.html") }));

@@ -3,11 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "dist/desktop/main.js",
+  "author": "P2PLibrary",
+  "description": "Self-hosted music library with Soulseek downloads",
   "scripts": {
     "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:ui\"",
     "dev:server": "tsx watch src/main.ts",
     "dev:ui": "vite",
     "build": "vite build && tsc -p tsconfig.server.json && mkdir -p dist/server/db && cp src/db/schema.sql dist/server/db/schema.sql",
+    "build:desktop": "npm run build && tsc -p desktop/tsconfig.json && node scripts/copy-desktop-static.mjs",
+    "fetch:slskd": "node scripts/fetch-slskd.mjs",
+    "dist:linux": "npm run fetch:slskd && npm run build:desktop && electron-builder --linux AppImage --x64",
+    "dist:win": "npm run fetch:slskd && npm run build:desktop && electron-builder --win portable --x64",
+    "dist:mac": "npm run fetch:slskd && npm run build:desktop && electron-builder --mac zip",
     "start": "node dist/server/main.js",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -19,7 +27,7 @@
   "dependencies": {
     "@fontsource/roboto": "^5.3.1",
     "@hono/node-server": "^1.14.1",
-    "better-sqlite3": "^11.9.1",
+    "better-sqlite3": "^13.2.0",
     "chokidar": "^4.0.3",
     "hono": "^4.7.8",
     "music-metadata": "^11.2.1",
@@ -33,11 +41,54 @@
     "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.15.3",
     "concurrently": "^9.1.2",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "svelte": "^5.28.2",
     "svelte-check": "^4.8.1",
     "tsx": "^4.19.3",
     "typescript": "^5.8.3",
     "vite": "^6.3.3",
     "vitest": "^3.1.2"
+  },
+  "build": {
+    "appId": "app.p2plibrary.desktop",
+    "productName": "P2PLibrary",
+    "asar": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/desktop/**/*",
+      "dist/server/**/*",
+      "dist/ui/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/slskd",
+        "to": "slskd",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Audio"
+    },
+    "win": {
+      "target": [
+        "portable"
+      ]
+    },
+    "mac": {
+      "target": [
+        "zip"
+      ],
+      "category": "public.app-category.music"
+    }
   }
 }

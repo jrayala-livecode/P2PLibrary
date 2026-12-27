@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>P2PLibrary</title>
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; background: #030303; color: #fff; font: 16px/1.5 system-ui, sans-serif; }
+      main { max-width: 920px; margin: 0 auto; padding: 40px 20px 72px; }
+      h1 { font-size: 40px; margin: 0 0 8px; }
+      h2 { margin-top: 40px; }
+      p, li { color: #c8c8c8; }
+      a { color: #fff; }
+      img { width: 100%; border-radius: 12px; background: #111; }
+      .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+      .card { background: #121212; border-radius: 12px; padding: 16px; }
+      .note { background: #1a1408; color: #f0d9a6; padding: 12px 14px; border-radius: 10px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>P2PLibrary</h1>
+      <p>A music library that plays the songs you own and finds the ones you do not on Soulseek.</p>
+      <p class="note">The music folder you choose is shared on Soulseek. Clients that only download get banned.</p>
+
+      <h2>How it works</h2>
+      <ol>
+        <li>Search MusicBrainz, or open an album.</li>
+        <li>Songs already in your folder play from disk.</li>
+        <li>Missing songs are searched on Soulseek, downloaded, checked, and added to the library.</li>
+      </ol>
+      <p>The desktop app starts its own local server and a bundled copy of slskd. Nothing listens on the LAN. The first launch asks for your Soulseek username, password, and music folder. Later launches skip that form.</p>
+
+      <h2>Download</h2>
+      <div class="grid">
+        <div class="card"><strong>Linux</strong><p>AppImage. Mark it executable and run it.</p></div>
+        <div class="card"><strong>Windows</strong><p>Portable exe. No installer.</p></div>
+        <div class="card"><strong>macOS</strong><p>Zip of the app.</p></div>
+      </div>
+      <p>Portable builds are published on <a href="https://github.com/jrayala-livecode/P2PLibrary/releases">GitHub Releases</a> after a release is cut. Until then, build from the <a href="https://github.com/jrayala-livecode/P2PLibrary">source repository</a>.</p>
+      <p>You need a Soulseek account and a folder of music. Last.fm is optional and is not bundled with keys.</p>
+
+      <h2>Screenshots</h2>
+      <p>Home</p>
+      <img src="images/home.png" alt="Home with recently played songs and downloads" />
+      <p>Explore</p>
+      <img src="images/explore.png" alt="Explore suggestions" />
+      <p>Album</p>
+      <img src="images/album.png" alt="Album page with owned and missing songs" />
+      <div class="grid">
+        <div>
+          <p>Library</p>
+          <img src="images/library.png" alt="Library song list" />
+        </div>
+        <div>
+          <p>Downloads</p>
+          <img src="images/downloads.png" alt="Downloads monitor" />
+        </div>
+      </div>
+
+      <h2>slskd</h2>
+      <p>The desktop build ships slskd 0.26.2 unmodified. slskd is free software under the GNU Affero General Public License v3. Source: <a href="https://github.com/slskd/slskd/tree/0.26.2">github.com/slskd/slskd at 0.26.2</a>.</p>
+    </main>
+  </body>
+</html>

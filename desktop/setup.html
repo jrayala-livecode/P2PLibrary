@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>P2PLibrary</title>
+    <style>
+      body { margin: 0; background: #0b0b0b; color: #fff; font: 15px/1.4 system-ui, sans-serif; }
+      main { padding: 28px; }
+      h1 { margin: 0 0 8px; font-size: 22px; }
+      p { color: #aaa; margin: 0 0 18px; }
+      label { display: block; margin: 12px 0 6px; color: #ddd; }
+      input { width: 100%; box-sizing: border-box; height: 40px; border: 0; border-radius: 8px; padding: 0 12px; background: #1c1c1c; color: #fff; }
+      .row { display: flex; gap: 8px; }
+      button { height: 40px; border: 0; border-radius: 999px; padding: 0 16px; background: #fff; color: #111; font-weight: 600; }
+      button.ghost { background: #2a2a2a; color: #fff; }
+      .go { margin-top: 22px; width: 100%; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>P2PLibrary</h1>
+      <p>Soulseek account and the folder that holds your music. That folder is shared.</p>
+      <label for="user">Soulseek username</label>
+      <input id="user" autocomplete="username" />
+      <label for="pass">Soulseek password</label>
+      <input id="pass" type="password" autocomplete="current-password" />
+      <label for="folder">Music folder</label>
+      <div class="row">
+        <input id="folder" />
+        <button type="button" class="ghost" id="browse">Browse</button>
+      </div>
+      <p id="error" hidden>Enter a username, password, and music folder.</p>
+      <button type="button" class="go" id="start">Start</button>
+    </main>
+    <script>
+      const folder = document.getElementById("folder");
+      document.getElementById("browse").onclick = async () => {
+        const picked = await window.desktop.pickFolder();
+        if (picked) folder.value = picked;
+      };
+      document.getElementById("start").onclick = async () => {
+        const ok = await window.desktop.save({
+          username: document.getElementById("user").value,
+          password: document.getElementById("pass").value,
+          libraryPath: folder.value,
+        });
+        document.getElementById("error").hidden = Boolean(ok);
+      };
+    </script>
+  </body>
+</html>
