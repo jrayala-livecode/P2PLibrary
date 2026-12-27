@@ -15,6 +15,8 @@ export type JobRow = {
   error: string | null;
   slskd_search_id: string | null;
   attempt: number;
+  search_count: number;
+  next_search_at: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -45,6 +47,18 @@ export function listQueued(db: Db): JobRow[] {
     .prepare(
       `SELECT * FROM jobs
        WHERE status IN ('queued','searching','downloading','validating')
+       ORDER BY priority ASC, created_at ASC`,
+    )
+    .all() as JobRow[];
+}
+
+/** Queued jobs whose backoff has elapsed (or never set). */
+export function listSearchable(db: Db): JobRow[] {
+  return db
+    .prepare(
+      `SELECT * FROM jobs
+       WHERE status = 'queued'
+         AND (next_search_at IS NULL OR next_search_at <= datetime('now'))
        ORDER BY priority ASC, created_at ASC`,
     )
     .all() as JobRow[];
@@ -92,6 +106,8 @@ export function updateJob(
     error: string | null;
     slskd_search_id: string | null;
     attempt: number;
+    search_count: number;
+    next_search_at: string | null;
   }>,
 ): void {
   const current = getJob(db, id);
@@ -99,7 +115,8 @@ export function updateJob(
   db.prepare(
     `UPDATE jobs SET
       status = ?, progress = ?, stream_url = ?, error = ?,
-      slskd_search_id = ?, attempt = ?, updated_at = datetime('now')
+      slskd_search_id = ?, attempt = ?, search_count = ?, next_search_at = ?,
+      updated_at = datetime('now')
      WHERE id = ?`,
   ).run(
     patch.status ?? current.status,
@@ -108,8 +125,24 @@ export function updateJob(
     patch.error === undefined ? current.error : patch.error,
     patch.slskd_search_id === undefined ? current.slskd_search_id : patch.slskd_search_id,
     patch.attempt ?? current.attempt,
+    patch.search_count ?? current.search_count ?? 0,
+    patch.next_search_at === undefined ? current.next_search_at : patch.next_search_at,
     id,
   );
+}
+
+/** Stop looking: terminal cancel so the monitor can show it under Could not download. */
+export function cancelJob(db: Db, id: string): JobRow | undefined {
+  const job = getJob(db, id);
+  if (!job) return undefined;
+  if (["ready", "failed", "cancelled"].includes(job.status)) return job;
+  updateJob(db, id, {
+    status: "failed",
+    error: "cancelled",
+    progress: 1,
+    next_search_at: null,
+  });
+  return getJob(db, id);
 }
 
 const IN_CHUNK = 400;

@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import type { AppServices } from "../../app.js";
 import { downloadItemFromJob } from "../../catalog/libraryItems.js";
-import { listDownloads, listJobs } from "../../db/repos/jobs.js";
+import { cancelJob, listDownloads, listJobs } from "../../db/repos/jobs.js";
 import { findByMbid } from "../../db/repos/tracks.js";
 import { getJobStatus, resolvePlay } from "../../playback/resolver.js";
 import { enqueueReleaseTracks } from "../../worker/albumEnqueue.js";
@@ -50,6 +50,14 @@ export function registerPlaybackRoutes(app: Hono, s: AppServices) {
   });
 
   app.get("/api/jobs/:id", (c) => c.json(getJobStatus(s.db, c.req.param("id"))));
+
+  /** Stop looking / downloading this song. */
+  app.post("/api/jobs/:id/cancel", (c) => {
+    const job = cancelJob(s.db, c.req.param("id"));
+    if (!job) return c.json({ error: "not_found" }, 404);
+    return c.json(downloadItemFromJob(job));
+  });
+
   app.get("/api/queue", (c) => c.json(listJobs(s.db, 100)));
   app.get("/api/downloads", (c) => c.json(listDownloads(s.db).map(downloadItemFromJob)));
 

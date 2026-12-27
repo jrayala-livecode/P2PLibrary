@@ -195,8 +195,9 @@ export class HttpSlskdClient implements SlskdClient {
 export class FakeSlskdClient implements SlskdClient {
   public enqueued: Array<{ username: string; filename: string; size: number }> = [];
   public searches = 0;
+  public lastQueries: string[] = [];
   constructor(
-    private readonly candidates: Candidate[] = [],
+    private readonly candidates: Candidate[] | ((query: string) => Candidate[]) = [],
     private readonly completedPath?: string,
   ) {}
 
@@ -206,9 +207,11 @@ export class FakeSlskdClient implements SlskdClient {
   async hasShares() {
     return true;
   }
-  async search(_query: string) {
+  async search(query: string) {
     this.searches += 1;
-    return { id: `search-${this.searches}`, candidates: this.candidates };
+    this.lastQueries.push(query);
+    const list = typeof this.candidates === "function" ? this.candidates(query) : this.candidates;
+    return { id: `search-${this.searches}`, candidates: list };
   }
   async download(username: string, filename: string, size: number) {
     this.enqueued.push({ username, filename, size });
@@ -225,6 +228,7 @@ export class FakeSlskdClient implements SlskdClient {
   }
   async cancel() {}
   getCompletedLocalName() {
-    return this.completedPath ?? basename(this.candidates[0]?.filename ?? "track.flac");
+    const list = typeof this.candidates === "function" ? this.candidates("") : this.candidates;
+    return this.completedPath ?? basename(list[0]?.filename ?? "track.flac");
   }
 }

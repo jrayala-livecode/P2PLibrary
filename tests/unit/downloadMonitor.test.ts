@@ -20,6 +20,8 @@ const job = (recording: string, status: string, error: string | null = null): Jo
   error,
   slskd_search_id: null,
   attempt: 0,
+  search_count: 0,
+  next_search_at: null,
   created_at: "2026-12-16 18:00:00",
   updated_at: "2026-12-16 18:30:00",
 });
@@ -52,10 +54,13 @@ describe("monitorDownloads", () => {
 
 describe("download wording", () => {
   it("describes each state in plain words", () => {
-    expect(statusText({ status: "queued", progress: 0 })).toBe("Waiting for its turn");
-    expect(statusText({ status: "searching", progress: 0.05 })).toContain("Looking for it");
-    expect(statusText({ status: "downloading", progress: 0.5 })).toBe("Downloading · 50%");
-    expect(statusText({ status: "validating", progress: 0.9 })).toContain("Checking");
+    expect(statusText({ status: "queued", progress: 0, error: null })).toBe("Waiting for its turn");
+    expect(statusText({ status: "queued", progress: 0, error: "no_candidates" })).toContain(
+      "try another search",
+    );
+    expect(statusText({ status: "searching", progress: 0.05, error: null })).toContain("Looking for it");
+    expect(statusText({ status: "downloading", progress: 0.5, error: null })).toBe("Downloading · 50%");
+    expect(statusText({ status: "validating", progress: 0.9, error: null })).toContain("Checking");
   });
 
   it("maps the job progress to the share of the file transferred", () => {
@@ -63,6 +68,7 @@ describe("download wording", () => {
   });
 
   it("explains failures without error codes", () => {
+    expect(failureText("cancelled")).toContain("Stopped looking");
     expect(failureText("no_candidates")).toContain("Nobody on Soulseek");
     expect(failureText("duration_mismatch_expected_64_got_90")).toContain("different version");
     expect(failureText("stuck_timeout")).toContain("stopped");

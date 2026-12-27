@@ -122,9 +122,29 @@ app.post("/e2e/mb-fail", async (c) => {
 
 /** Plants a download job in a given state, for the monitor specs. */
 app.post("/e2e/job", async (c) => {
-  const job = await c.req.json<{ id: string; recordingMbid: string; title: string; status: string; error?: string; progress?: number }>();
-  insertJob(services.db, { id: job.id, recording_mbid: job.recordingMbid, title: job.title, artist: "Test Artist", status: job.status });
-  updateJob(services.db, job.id, { error: job.error ?? null, progress: job.progress ?? 0 });
+  const job = await c.req.json<{
+    id: string;
+    recordingMbid: string;
+    title: string;
+    status: string;
+    error?: string;
+    progress?: number;
+    nextSearchAt?: string | null;
+    searchCount?: number;
+  }>();
+  insertJob(services.db, {
+    id: job.id,
+    recording_mbid: job.recordingMbid,
+    title: job.title,
+    artist: "Test Artist",
+    status: job.status,
+  });
+  updateJob(services.db, job.id, {
+    error: job.error ?? null,
+    progress: job.progress ?? 0,
+    next_search_at: job.nextSearchAt === undefined ? undefined : job.nextSearchAt,
+    search_count: job.searchCount,
+  });
   return c.json({ ok: true });
 });
 
