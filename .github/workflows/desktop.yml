@@ -1,0 +1,49 @@
+name: desktop
+
+on:
+  push:
+    branches: [feature/desktop-portable, main]
+  pull_request:
+
+jobs:
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rid: linux-x64
+            builder: npx electron-builder --linux AppImage --x64 --publish never
+            artifact: release/*.AppImage
+          - os: windows-latest
+            rid: win-x64
+            builder: npx electron-builder --win portable --x64 --publish never
+            artifact: release/*.exe
+          - os: macos-latest
+            rid: osx-arm64
+            builder: npx electron-builder --mac zip --arm64 --publish never
+            artifact: release/*.zip
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run fetch:slskd
+        env:
+          SLSKD_RID: ${{ matrix.rid }}
+      - run: npm run build:desktop
+      - run: ${{ matrix.builder }}
+      - name: Smoke test Linux AppImage
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb
+          chmod +x release/*.AppImage
+          xvfb-run -a node scripts/smoke-desktop.mjs release/*.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p2plibrary-${{ matrix.rid }}
+          path: ${{ matrix.artifact }}

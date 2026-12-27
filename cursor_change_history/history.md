@@ -41,3 +41,12 @@
 
 11. Prompt: Auto mood playlist. Implement the plan as specified.
 11. Operation: Web auto playlist on the Playlists tab. Mode picker (exploratory, basic, conservative) matches Last.fm and MusicBrainz tags, spaces artists, and in non-conservative modes ends with one queued download. Playback drops a song that is still missing and refills. Manual playlists unchanged. Tests: radioPick, radio API, Playwright radio spec. verify:done green.
+
+12. Prompt: BUILD
+12. Operation: Portable desktop app on feature/desktop-portable. Electron shell starts bundled unmodified slskd 0.26.2 and the existing Hono server on 127.0.0.1. First launch asks only for Soulseek username, password, and music folder; later launches reuse setup.json. HTTPS on slskd is disabled and listen ports are chosen free so a host slskd is not required. Desktop mode skips .env and does not bundle Last.fm keys. better-sqlite3 moved to 13 so the same Node-API binary loads in Node and Electron. Linux AppImage built here; Windows portable and macOS zip are CI artifacts, not a GitHub Release. Pages site is docs/index.html. Unit tests cover paths and slskd YAML. AppImage smoke checks local health and the UI.
+
+13. Prompt: you didntr make the github page
+13. Operation: Enabled GitHub Pages from the gh-pages branch and published docs/index.html plus screenshots. The pages workflow now updates gh-pages from main and feature/desktop-portable. README links the live site.
+
+14. Prompt: there are no releases published. Publish it.
+14. Operation: Windows desktop CI failed because npm run build used mkdir -p and cp, which cmd rejects. Schema copy is now a Node script so the Windows portable build can finish. Linux and macOS packages built, then electron-builder tried to publish on CI without GH_TOKEN. Build commands now pass --publish never. Published release v0.1.0 with the Linux AppImage, Windows portable exe, and macOS arm64 zip. Pages download links point at those files.

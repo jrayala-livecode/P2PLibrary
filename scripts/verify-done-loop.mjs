@@ -26,7 +26,7 @@ const requiredE2e = [
   "explore-discovery",
   "radio",
 ];
-const requiredUnit = ["dedup", "routes", "pageLoader", "queueLogic", "retry", "mbTransport", "albumMerge", "selectionLogic", "ranker", "slskdSearch", "downloadMonitor", "lastfmSig", "searchQueries", "artDisk", "artworkResolve", "radioPick"];
+const requiredUnit = ["dedup", "routes", "pageLoader", "queueLogic", "retry", "mbTransport", "albumMerge", "selectionLogic", "ranker", "slskdSearch", "downloadMonitor", "lastfmSig", "searchQueries", "artDisk", "artworkResolve", "radioPick", "desktopConfig"];
 
 const missing = [
   ...requiredE2e.map((name) => join("tests/e2e", `${name}.spec.ts`)),

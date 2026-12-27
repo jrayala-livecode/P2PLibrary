@@ -5,6 +5,7 @@ import { z } from "zod";
 const DEFAULT_FORMATS = ["flac", "mp3_320", "mp3_256", "mp3_192"] as const;
 
 function loadDotEnv(path = resolve(process.cwd(), ".env")) {
+  if (process.env.P2P_DESKTOP === "1") return;
   if (!existsSync(path)) return;
   for (const line of readFileSync(path, "utf8").split("\n")) {
     const trimmed = line.trim();
