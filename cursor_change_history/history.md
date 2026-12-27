@@ -50,3 +50,6 @@
 
 14. Prompt: there are no releases published. Publish it.
 14. Operation: Windows desktop CI failed because npm run build used mkdir -p and cp, which cmd rejects. Schema copy is now a Node script so the Windows portable build can finish. Linux and macOS packages built, then electron-builder tried to publish on CI without GH_TOKEN. Build commands now pass --publish never. Published release v0.1.0 with the Linux AppImage, Windows portable exe, and macOS arm64 zip. Pages download links point at those files.
+
+15. Prompt: there are several PRs open, check why and solve everything
+15. Operation: PRs 1-4 were open because they were never merged. Each feature branched from main, so landing them together conflicted in history, the verify list, and Last.fm image plus tag methods. Merged retry, art cache, auto playlist, and desktop into main, kept both Last.fm method sets, and retried the album-grid click when lazy art detaches the card. verify:done green.
