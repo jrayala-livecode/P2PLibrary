@@ -99,7 +99,7 @@ npm ci
 npm run dist:linux   # or dist:win / dist:mac
 ```
 
-Linux produces an AppImage, Windows a portable exe, macOS a zip, under `release/`. slskd is downloaded at build time and is not committed. Site: [jrayala-livecode.github.io/P2PLibrary](https://jrayala-livecode.github.io/P2PLibrary/).
+Linux produces an AppImage, Windows a portable exe, macOS a zip, under `release/`. slskd is downloaded at build time and is not committed. Downloads: [v0.1.0](https://github.com/jrayala-livecode/P2PLibrary/releases/tag/v0.1.0). Site: [jrayala-livecode.github.io/P2PLibrary](https://jrayala-livecode.github.io/P2PLibrary/).
 
 Dev (API + Vite UI):
 
