@@ -41,3 +41,6 @@
 
 11. Prompt: you didntr make the github page
 11. Operation: Enabled GitHub Pages from the gh-pages branch and published docs/index.html plus screenshots. The pages workflow now updates gh-pages from main and feature/desktop-portable. README links the live site.
+
+12. Prompt: there are no releases published. Publish it.
+12. Operation: Windows desktop CI failed because npm run build used mkdir -p and cp, which cmd rejects. Schema copy is now a Node script so the Windows portable build can finish. Release follows once that artifact exists.

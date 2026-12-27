@@ -10,7 +10,7 @@
     "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:ui\"",
     "dev:server": "tsx watch src/main.ts",
     "dev:ui": "vite",
-    "build": "vite build && tsc -p tsconfig.server.json && mkdir -p dist/server/db && cp src/db/schema.sql dist/server/db/schema.sql",
+    "build": "vite build && tsc -p tsconfig.server.json && node scripts/copy-schema.mjs",
     "build:desktop": "npm run build && tsc -p desktop/tsconfig.json && node scripts/copy-desktop-static.mjs",
     "fetch:slskd": "node scripts/fetch-slskd.mjs",
     "dist:linux": "npm run fetch:slskd && npm run build:desktop && electron-builder --linux AppImage --x64",
