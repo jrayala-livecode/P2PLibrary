@@ -10,7 +10,7 @@ const toLf = (
   name: a.name,
   mbid: a.id,
   match,
-  imageUrl: a.imageUrl ?? artistImageUrl(a.id),
+  imageUrl: a.imageUrl ?? artistImageUrl(a.id, a.name),
 });
 
 /**
@@ -60,7 +60,7 @@ export async function relatedArtistsFromMb(
     return artist.suggestedArtists.map((a) => ({
       artistMbid: a.id,
       name: a.name,
-      imageUrl: a.imageUrl ?? artistImageUrl(a.id),
+      imageUrl: a.imageUrl ?? artistImageUrl(a.id, a.name),
       disambiguation: null,
       trackCount: null,
       albumCount: null,

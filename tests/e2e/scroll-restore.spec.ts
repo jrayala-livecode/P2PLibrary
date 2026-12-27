@@ -45,9 +45,9 @@ test("a grid restores its scroll position too", async ({ page }) => {
   await expect.poll(() => scrollTop(page)).toBe(6000);
   const clickTop = await trackClickScroll(page);
   const card = page.getByTestId("album-card").nth(8);
-  const name = await card.locator(".title").textContent();
-
-  await card.click();
+  const name = (await card.locator(".title").textContent())?.trim();
+  // Re-query by title: lazy-loaded art can reflow the virtual grid between read and click.
+  await page.getByTestId("album-card").filter({ hasText: name! }).first().click();
   await expect(page.getByTestId("album-page")).toContainText(name!);
   const saved = await clickTop();
   expect(saved).toBeGreaterThan(5000);

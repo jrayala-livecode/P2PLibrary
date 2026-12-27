@@ -113,12 +113,13 @@ describe("paged library and search API", () => {
     expect(release.tracks.map((x: any) => x.availability)).toEqual(["missing", "missing", "missing"]);
   });
 
-  it("redirects art requests and 404s when there is no image", async () => {
+  it("serves cached art bytes and 404s when there is no image", async () => {
     const hit = await t.app.request("/api/art/release/rel-1");
-    expect(hit.status).toBe(302);
-    expect(hit.headers.get("location")).toBe("https://img.test/release/rel-1.jpg");
+    expect(hit.status).toBe(200);
+    expect(hit.headers.get("content-type")).toMatch(/image\//);
+    expect((await hit.arrayBuffer()).byteLength).toBeGreaterThan(20);
     expect((await t.app.request("/api/art/release-group/rg-1")).status).toBe(404);
-    expect((await t.app.request("/api/art/artist/art-pager")).status).toBe(302);
+    expect((await t.app.request("/api/art/artist/art-pager")).status).toBe(200);
     expect((await t.app.request("/api/art/artist/unknown")).status).toBe(404);
   });
 

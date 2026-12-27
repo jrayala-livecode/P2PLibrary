@@ -50,7 +50,7 @@ export function registerCatalogRoutes(app: Hono, s: AppServices) {
       suggestedArtists: artist.suggestedArtists.map((a) => ({
         artistMbid: a.id,
         name: a.name,
-        imageUrl: a.imageUrl ?? artistImageUrl(a.id),
+        imageUrl: a.imageUrl ?? artistImageUrl(a.id, a.name),
         disambiguation: null,
         trackCount: null,
         albumCount: null,

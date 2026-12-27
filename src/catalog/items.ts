@@ -46,5 +46,8 @@ export const releaseCoverUrl = (mbid: string | null | undefined) =>
 export const releaseGroupCoverUrl = (mbid: string | null | undefined) =>
   mbid ? `/api/art/release-group/${mbid}` : null;
 
-export const artistImageUrl = (mbid: string | null | undefined) =>
-  mbid ? `/api/art/artist/${mbid}` : null;
+export const artistImageUrl = (mbid: string | null | undefined, name?: string | null) => {
+  if (!mbid) return null;
+  const q = name?.trim() ? `?name=${encodeURIComponent(name.trim())}` : "";
+  return `/api/art/artist/${mbid}${q}`;
+};

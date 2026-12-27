@@ -37,7 +37,7 @@ export async function relatedFor(
         artists: artists.slice(0, 12).map((a) => ({
           artistMbid: a.mbid,
           name: a.name,
-          imageUrl: a.imageUrl ?? artistImageUrl(a.mbid),
+          imageUrl: a.imageUrl ?? artistImageUrl(a.mbid, a.name),
           disambiguation: null,
           trackCount: null,
           albumCount: null,

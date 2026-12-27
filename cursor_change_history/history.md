@@ -35,3 +35,6 @@
 
 9. Prompt: not found downloads should keep scanning / try different queries until found.
 9. Operation: feature/retry-until-found — buildSearchQueries + searchBackoff; jobs.search_count/next_search_at; queueWorker schedules no_candidates retries with query cycle + backoff instead of terminal fail; POST /api/jobs/:id/cancel; Downloads Stop + still-looking copy; tests unit/integration/e2e. Reasoning: a single artist+album+title miss is often a query/shape issue or temporary share gap, not a permanent absence.
+
+10. Prompt: suggestion/album/artist images flaky — multi-source + disk cache.
+10. Operation: feature/art-multi-source-cache — ArtworkService resolves on demand (CAA → Last.fm → iTunes for albums; MB/Wikidata/Commons → Wikipedia → Last.fm → iTunes for artists), stores bytes under DATA_DIR/art, /api/art serves locally with long Cache-Control. Artist endpoint no longer cache-only. Tests artDisk/artworkResolve; e2e art fake returns bytes.

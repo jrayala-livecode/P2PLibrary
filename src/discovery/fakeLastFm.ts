@@ -12,6 +12,8 @@ export type FakeLfData = {
   similarArtists?: Record<string, LfArtist[]>;
   similarAlbums?: Record<string, LfAlbum[]>;
   similarTracks?: Record<string, LfTrack[]>;
+  artistImages?: Record<string, string>;
+  albumImages?: Record<string, string>;
 };
 
 /** In-memory Last.fm for tests; scrobble calls are recorded. */
@@ -39,6 +41,21 @@ export class FakeLastFm implements LastFmClient {
   }
   async similarTracks(artist: string, title: string) {
     return this.data.similarTracks?.[`${artist.toLowerCase()}|${title.toLowerCase()}`] ?? [];
+  }
+  async artistImage(opts: { mbid?: string | null; name?: string | null }) {
+    if (opts.mbid && this.data.artistImages?.[opts.mbid]) return this.data.artistImages[opts.mbid];
+    if (opts.name && this.data.artistImages?.[opts.name.toLowerCase()]) {
+      return this.data.artistImages[opts.name.toLowerCase()];
+    }
+    return null;
+  }
+  async albumImage(opts: { mbid?: string | null; artist?: string | null; album?: string | null }) {
+    if (opts.mbid && this.data.albumImages?.[opts.mbid]) return this.data.albumImages[opts.mbid];
+    if (opts.artist && opts.album) {
+      const key = `${opts.artist.toLowerCase()}|${opts.album.toLowerCase()}`;
+      return this.data.albumImages?.[key] ?? null;
+    }
+    return null;
   }
   async authToken() {
     this.tokenN += 1;
