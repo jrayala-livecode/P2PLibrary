@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>P2PLibrary</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>P2PLibrary</h1>
+      <div class="tabs">
+        <button type="button" id="tab-login" class="on">Sign in</button>
+        <button type="button" id="tab-create">Create account</button>
+      </div>
+      <p id="intro-login">Use your Soulseek account. The music folder you pick is shared with the network.</p>
+      <p id="intro-create" hidden>Soulseek has no sign-up page: the first login with a new name creates the account. Pick a name nobody uses yet.</p>
+      <form id="form" autocomplete="off">
+        <label for="user">Soulseek username</label>
+        <input id="user" autocomplete="username" />
+        <label for="pass">Password</label>
+        <input id="pass" type="password" autocomplete="current-password" />
+        <div id="confirm-wrap" hidden>
+          <label for="confirm">Repeat password</label>
+          <input id="confirm" type="password" />
+        </div>
+        <label for="folder">Music folder</label>
+        <div class="row">
+          <input id="folder" />
+          <button type="button" class="ghost" id="browse">Browse</button>
+        </div>
+        <p class="hint">Keep this folder shared. Soulseek bans clients that share nothing.</p>
+        <div id="status" class="status" role="status"></div>
+        <button type="submit" class="go" id="start">Connect</button>
+      </form>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let mode = "login";
+      const fields = ["user", "pass", "confirm", "folder", "browse", "start"];
+      const setMode = (next) => {
+        mode = next;
+        $("tab-login").classList.toggle("on", mode === "login");
+        $("tab-create").classList.toggle("on", mode === "create");
+        $("intro-login").hidden = mode !== "login";
+        $("intro-create").hidden = mode !== "create";
+        $("confirm-wrap").hidden = mode !== "create";
+        $("start").textContent = mode === "create" ? "Create and connect" : "Connect";
+      };
+      $("tab-login").onclick = () => setMode("login");
+      $("tab-create").onclick = () => setMode("create");
+      $("browse").onclick = async () => {
+        const picked = await window.desktop.pickFolder();
+        if (picked) $("folder").value = picked;
+      };
+      const status = (text, kind) => {
+        $("status").textContent = text;
+        $("status").className = "status" + (kind ? " " + kind : "");
+      };
+      const busy = (on) => fields.forEach((id) => ($(id).disabled = on));
+      const labels = { ports: "Preparing…", slskd: "Starting Soulseek client…", login: "Logging in to Soulseek…", server: "Connected. Opening your library…", ready: "Ready." };
+      window.desktop.onStage(({ stage, detail, error }) => {
+        if (error) return;
+        status(labels[stage] || detail || "", stage === "server" || stage === "ready" ? "ok" : "");
+      });
+      window.desktop.prefill().then((p) => {
+        if (p.username) $("user").value = p.username;
+        if (p.libraryPath) $("folder").value = p.libraryPath;
+      });
+      $("form").onsubmit = async (e) => {
+        e.preventDefault();
+        const username = $("user").value.trim();
+        const password = $("pass").value;
+        const libraryPath = $("folder").value.trim();
+        if (!username || !password || !libraryPath) return status("Enter a username, password, and music folder.", "err");
+        if (/\s/.test(username)) return status("Usernames cannot contain spaces.", "err");
+        if (mode === "create" && password !== $("confirm").value) return status("The passwords do not match.", "err");
+        if (mode === "create" && password.length < 6) return status("Use at least 6 characters for the password.", "err");
+        busy(true);
+        status("Starting Soulseek client…");
+        const res = await window.desktop.connect({ username, password, libraryPath, create: mode === "create" });
+        if (!res.ok) {
+          busy(false);
+          status(res.error, "err");
+        }
+      };
+    </script>
+  </body>
+</html>

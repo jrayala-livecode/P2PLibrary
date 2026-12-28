@@ -41,7 +41,18 @@ describe("slskd config", () => {
     expect(yaml).toContain("listen_port: 50311");
   });
 
+  it("honours a fixed listen port and a custom downloads folder", () => {
+    const yaml = slskdYaml(
+      { username: "ana", password: "x", libraryPath: "/music", apiKey: "k", webPort: 5030, listenPort: 2234, downloadsPath: "/dl" },
+      { incoming: "/data/incoming", incomplete: "/data/incomplete" },
+      50311,
+    );
+    expect(yaml).toContain("listen_port: 2234");
+    expect(yaml).toContain('downloads: "/dl"');
+  });
+
   it("rejects an incomplete setup", () => {
     expect(setupReady({ username: "ana" })).toBe(false);
+    expect(setupReady({ username: "ana", password: "x", libraryPath: "/m", apiKey: "k", webPort: 1 })).toBe(true);
   });
 });

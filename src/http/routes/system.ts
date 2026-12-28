@@ -40,6 +40,7 @@ export function registerSystemRoutes(app: Hono, s: AppServices) {
       libraryPath: s.config.LIBRARY_PATH,
       slskdUrl: s.config.SLSKD_URL,
       slskdCompletedPath: s.config.SLSKD_COMPLETED_PATH,
+      desktop: process.env.P2P_DESKTOP === "1",
       shareReminder:
         "slskd must share folders (completed library) to avoid being banned on Soulseek.",
     }),

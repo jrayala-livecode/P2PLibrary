@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>P2PLibrary settings</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>Settings</h1>
+      <p>Saving restarts P2PLibrary so the changes take effect.</p>
+      <form id="form" autocomplete="off">
+        <section>
+          <h2>Soulseek account</h2>
+          <label for="user">Username</label>
+          <input id="user" />
+          <label for="pass">Password</label>
+          <input id="pass" type="password" />
+        </section>
+        <section>
+          <h2>Folders</h2>
+          <label for="library">Music folder (shared)</label>
+          <div class="row"><input id="library" /><button type="button" class="ghost" data-pick="library">Browse</button></div>
+          <label for="downloads">Finished downloads</label>
+          <div class="row"><input id="downloads" placeholder="Default: incoming folder in app data" /><button type="button" class="ghost" data-pick="downloads">Browse</button></div>
+          <label>App data</label>
+          <div class="row"><input id="root" readonly /><button type="button" class="ghost" id="open-data">Open</button></div>
+        </section>
+        <section>
+          <h2>Last.fm (optional)</h2>
+          <p class="hint">Needed for scrobbling and recommendations. Create keys at last.fm/api/account/create. Stored only on this computer.</p>
+          <label for="lfkey">API key</label>
+          <input id="lfkey" />
+          <label for="lfsecret">Shared secret</label>
+          <input id="lfsecret" type="password" />
+        </section>
+        <section>
+          <h2>Network</h2>
+          <label for="listen">Soulseek listen port</label>
+          <input id="listen" type="number" min="0" max="65535" placeholder="0 = pick a free port each start" />
+          <p class="hint">Forward this port on your router for faster transfers. Leave 0 unless you know why.</p>
+        </section>
+        <div id="status" class="status" role="status"></div>
+        <div class="actions">
+          <button type="submit" id="save">Save and restart</button>
+          <button type="button" class="ghost" id="cancel">Cancel</button>
+        </div>
+      </form>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const status = (text, kind) => {
+        $("status").textContent = text;
+        $("status").className = "status" + (kind ? " " + kind : "");
+      };
+      window.desktop.getSettings().then((s) => {
+        $("user").value = s.username;
+        $("pass").value = s.password;
+        $("library").value = s.libraryPath;
+        $("downloads").value = s.downloadsPath || "";
+        $("root").value = s.root;
+        $("lfkey").value = s.lastfmApiKey || "";
+        $("lfsecret").value = s.lastfmApiSecret || "";
+        $("listen").value = s.listenPort || 0;
+      });
+      document.querySelectorAll("[data-pick]").forEach((b) => {
+        b.onclick = async () => {
+          const picked = await window.desktop.pickFolder();
+          if (picked) $(b.dataset.pick).value = picked;
+        };
+      });
+      $("open-data").onclick = () => window.desktop.action("open-data");
+      $("cancel").onclick = () => window.close();
+      $("form").onsubmit = async (e) => {
+        e.preventDefault();
+        const input = {
+          username: $("user").value.trim(),
+          password: $("pass").value,
+          libraryPath: $("library").value.trim(),
+          downloadsPath: $("downloads").value.trim(),
+          lastfmApiKey: $("lfkey").value.trim(),
+          lastfmApiSecret: $("lfsecret").value.trim(),
+          listenPort: Number($("listen").value) || 0,
+        };
+        if (!input.username || !input.password || !input.libraryPath) return status("Username, password, and music folder are required.", "err");
+        if (/\s/.test(input.username)) return status("Usernames cannot contain spaces.", "err");
+        if ((input.lastfmApiKey && !input.lastfmApiSecret) || (!input.lastfmApiKey && input.lastfmApiSecret)) return status("Enter both the Last.fm key and secret, or neither.", "err");
+        $("save").disabled = true;
+        status("Saving and restarting…");
+        const res = await window.desktop.saveSettings(input);
+        if (!res.ok) {
+          $("save").disabled = false;
+          status(res.error, "err");
+        }
+      };
+    </script>
+  </body>
+</html>

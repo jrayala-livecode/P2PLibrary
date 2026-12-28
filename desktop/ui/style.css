@@ -1,0 +1,36 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #0b0b0b; color: #fff; font: 15px/1.4 system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+main { padding: 24px 28px 28px; }
+h1 { margin: 0 0 6px; font-size: 22px; }
+p { color: #aaa; margin: 0 0 14px; }
+p.hint { font-size: 13px; margin: 6px 0 0; }
+label { display: block; margin: 12px 0 6px; color: #ddd; }
+input, select { width: 100%; height: 40px; border: 0; border-radius: 8px; padding: 0 12px; background: #1c1c1c; color: #fff; font: inherit; -webkit-user-select: text; user-select: text; }
+input:disabled { opacity: 0.5; }
+.row { display: flex; gap: 8px; }
+.row input { flex: 1; min-width: 0; }
+button { height: 40px; border: 0; border-radius: 999px; padding: 0 16px; background: #fff; color: #111; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+button.ghost { background: #2a2a2a; color: #fff; }
+button:disabled { opacity: 0.5; cursor: default; }
+.go { margin-top: 20px; width: 100%; }
+.tabs { display: flex; gap: 6px; margin: 0 0 4px; }
+.tabs button { height: 34px; padding: 0 14px; background: #1c1c1c; color: #bbb; font-weight: 500; }
+.tabs button.on { background: #fff; color: #111; }
+.status { margin-top: 14px; min-height: 22px; color: #aaa; }
+.status.err { color: #ff7b7b; }
+.status.ok { color: #7bff9e; }
+.stages { list-style: none; padding: 0; margin: 10px 0 0; }
+.stages li { display: flex; align-items: center; gap: 10px; padding: 7px 0; color: #777; }
+.stages li.on { color: #fff; }
+.stages li.done { color: #aaa; }
+.stages li.fail { color: #ff7b7b; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #333; flex: none; }
+li.on .dot { background: #fff; animation: pulse 1s infinite alternate; }
+li.done .dot { background: #7bff9e; }
+li.fail .dot { background: #ff7b7b; }
+@keyframes pulse { from { opacity: 0.4; } to { opacity: 1; } }
+pre { background: #141414; color: #bbb; border-radius: 8px; padding: 10px; font-size: 12px; max-height: 120px; overflow: auto; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
+section { border-top: 1px solid #1e1e1e; padding-top: 10px; margin-top: 18px; }
+section h2 { margin: 0; font-size: 15px; color: #fff; }
+[hidden] { display: none !important; }

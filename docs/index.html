@@ -30,15 +30,31 @@
         <li>Songs already in your folder play from disk.</li>
         <li>Missing songs are searched on Soulseek, downloaded, checked, and added to the library.</li>
       </ol>
-      <p>The desktop app starts its own local server and a bundled copy of slskd. Nothing listens on the LAN. The first launch asks for your Soulseek username, password, and music folder. Later launches skip that form.</p>
+      <p>The desktop app starts its own local server and a bundled copy of slskd. Nothing listens on the LAN.</p>
+
+      <h2>First launch</h2>
+      <ul>
+        <li><strong>Sign in</strong> with your Soulseek account, or <strong>Create account</strong>. Soulseek has no sign-up page: the first login with an unused name creates it.</li>
+        <li>Pick the music folder. It is shared on Soulseek. Clients that share nothing get banned.</li>
+        <li>The login is checked before anything is saved. A wrong password shows right there.</li>
+        <li>Later launches show what is starting: Soulseek client, login, library. If the saved account stops working you can fix it or continue without Soulseek.</li>
+      </ul>
+      <div class="grid">
+        <div><p>Setup</p><img src="images/desktop-setup.png" alt="Setup window with sign in and create account tabs" /></div>
+        <div><p>Start-up</p><img src="images/desktop-boot.png" alt="Start-up progress with a login error and actions" /></div>
+      </div>
+
+      <h2>Settings</h2>
+      <p>Press Ctrl+, (Cmd+, on macOS) or use the link on the Settings page: Soulseek account, music and download folders, optional Last.fm API key, fixed listen port. Saving restarts the app. App data stays beside the portable file when that folder is writable.</p>
+      <img src="images/desktop-settings.png" alt="Desktop settings window" style="max-width: 420px" />
 
       <h2>Download</h2>
       <div class="grid">
-        <div class="card"><strong>Linux</strong><p><a href="https://github.com/jrayala-livecode/P2PLibrary/releases/download/v0.1.0/P2PLibrary-0.1.0-linux-x86_64.AppImage">AppImage</a>. Mark it executable and run it.</p></div>
-        <div class="card"><strong>Windows</strong><p><a href="https://github.com/jrayala-livecode/P2PLibrary/releases/download/v0.1.0/P2PLibrary-0.1.0-win-x64.exe">Portable exe</a>. No installer.</p></div>
-        <div class="card"><strong>macOS</strong><p><a href="https://github.com/jrayala-livecode/P2PLibrary/releases/download/v0.1.0/P2PLibrary-0.1.0-mac-arm64.zip">Zip</a> for Apple Silicon.</p></div>
+        <div class="card"><strong>Linux x86_64</strong><p><a href="https://github.com/jrayala-livecode/P2PLibrary/releases/download/v0.2.0/P2PLibrary-0.2.0-linux-x86_64.AppImage">AppImage</a>. Mark it executable and run it.</p></div>
+        <div class="card"><strong>Windows x64</strong><p><a href="https://github.com/jrayala-livecode/P2PLibrary/releases/download/v0.2.0/P2PLibrary-0.2.0-win-x64.exe">Portable exe</a>. No installer. Unsigned, so SmartScreen warns once.</p></div>
+        <div class="card"><strong>macOS Apple Silicon</strong><p><a href="https://github.com/jrayala-livecode/P2PLibrary/releases/download/v0.2.0/P2PLibrary-0.2.0-mac-arm64.zip">Zip</a>. Unsigned: right-click, Open the first time.</p></div>
       </div>
-      <p>All builds are on the <a href="https://github.com/jrayala-livecode/P2PLibrary/releases/tag/v0.1.0">v0.1.0 release</a>.</p>
+      <p>All builds are on the <a href="https://github.com/jrayala-livecode/P2PLibrary/releases/tag/v0.2.0">v0.2.0 release</a>.</p>
       <p>You need a Soulseek account and a folder of music. Last.fm is optional and is not bundled with keys.</p>
 
       <h2>Screenshots</h2>
