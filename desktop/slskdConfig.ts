@@ -4,6 +4,12 @@ export type SlskdSetup = {
   libraryPath: string;
   apiKey: string;
   webPort: number;
+  /** Where finished downloads land. Defaults to the incoming folder under the data root. */
+  downloadsPath?: string;
+  /** Soulseek listen port. 0 or missing means pick a free one at start. */
+  listenPort?: number;
+  lastfmApiKey?: string;
+  lastfmApiSecret?: string;
 };
 
 const yaml = (value: string) => JSON.stringify(value);
@@ -14,13 +20,14 @@ export function slskdYaml(
   dirs: { incoming: string; incomplete: string },
   listenPort: number,
 ): string {
+  const downloads = setup.downloadsPath?.trim() || dirs.incoming;
   return `soulseek:
   username: ${yaml(setup.username)}
   password: ${yaml(setup.password)}
-  listen_port: ${listenPort}
+  listen_port: ${setup.listenPort || listenPort}
 directories:
   incomplete: ${yaml(dirs.incomplete)}
-  downloads: ${yaml(dirs.incoming)}
+  downloads: ${yaml(downloads)}
 shares:
   directories:
     - ${yaml(setup.libraryPath)}

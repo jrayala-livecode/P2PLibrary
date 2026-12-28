@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>P2PLibrary</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>P2PLibrary</h1>
+      <p id="lead">Starting up. This takes a few seconds.</p>
+      <ul class="stages">
+        <li data-stage="ports"><span class="dot"></span>Preparing</li>
+        <li data-stage="slskd"><span class="dot"></span>Starting Soulseek client</li>
+        <li data-stage="login"><span class="dot"></span>Logging in to Soulseek</li>
+        <li data-stage="server"><span class="dot"></span>Opening your library</li>
+      </ul>
+      <div id="status" class="status err" hidden></div>
+      <pre id="detail" hidden></pre>
+      <div id="login-actions" class="actions" hidden>
+        <button type="button" data-action="fix-account">Fix account</button>
+        <button type="button" class="ghost" data-action="continue">Continue without Soulseek</button>
+        <button type="button" class="ghost" data-action="quit">Quit</button>
+      </div>
+      <div id="error-actions" class="actions" hidden>
+        <button type="button" data-action="retry">Retry</button>
+        <button type="button" class="ghost" data-action="open-log">Open log</button>
+        <button type="button" class="ghost" data-action="quit">Quit</button>
+      </div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const order = ["ports", "slskd", "login", "server", "ready"];
+      const items = [...document.querySelectorAll(".stages li")];
+      const reset = () => {
+        items.forEach((li) => (li.className = ""));
+        for (const id of ["status", "detail", "login-actions", "error-actions"]) $(id).hidden = true;
+        $("lead").textContent = "Starting up. This takes a few seconds.";
+      };
+      window.desktop.onStage(({ stage, detail, error }) => {
+        if (stage === "reset") return reset();
+        const at = order.indexOf(stage);
+        items.forEach((li) => {
+          const i = order.indexOf(li.dataset.stage);
+          li.className = i < at ? "done" : i === at ? (error ? "fail" : "on") : "";
+        });
+        if (!error) return;
+        $("status").hidden = false;
+        if (stage === "login") {
+          $("lead").textContent = "Soulseek did not accept the saved account.";
+          $("status").textContent = detail;
+          $("login-actions").hidden = false;
+        } else {
+          $("lead").textContent = "P2PLibrary could not start.";
+          const [first, ...rest] = String(detail).split("\n");
+          $("status").textContent = first;
+          $("detail").textContent = rest.join("\n").trim();
+          $("detail").hidden = !$("detail").textContent;
+          $("error-actions").hidden = false;
+        }
+      });
+      document.querySelectorAll("[data-action]").forEach((b) => {
+        b.onclick = () => window.desktop.action(b.dataset.action);
+      });
+    </script>
+  </body>
+</html>

@@ -75,16 +75,35 @@ export function startSlskd(
   });
 }
 
+/** Kill slskd and wait until the process is gone, so a restart can reuse its ports. */
+export function stopSlskd(child: ChildProcess | null): Promise<void> {
+  if (!child || child.exitCode !== null || child.signalCode) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer = setTimeout(() => {
+      child.kill("SIGKILL");
+      resolve();
+    }, 5000);
+    child.once("exit", done);
+    child.kill();
+  });
+}
+
 export async function startServer(paths: DesktopPaths, setup: SlskdSetup, port: number): Promise<string> {
   ensureLayout(paths);
   process.chdir(paths.root);
   process.env.P2P_DESKTOP = "1";
+  process.env.LASTFM_API_KEY = setup.lastfmApiKey?.trim() ?? "";
+  process.env.LASTFM_API_SECRET = setup.lastfmApiSecret?.trim() ?? "";
   process.env.HOST = "127.0.0.1";
   process.env.PORT = String(port);
   process.env.SLSKD_URL = `http://127.0.0.1:${setup.webPort}`;
   process.env.SLSKD_API_KEY = setup.apiKey;
   process.env.LIBRARY_PATH = setup.libraryPath;
-  process.env.SLSKD_COMPLETED_PATH = paths.incoming;
+  process.env.SLSKD_COMPLETED_PATH = setup.downloadsPath?.trim() || paths.incoming;
   process.env.SLSKD_INCOMPLETE_PATH = paths.incomplete;
   process.env.DATA_DIR = paths.data;
   process.env.STAGING_DIR = paths.staging;

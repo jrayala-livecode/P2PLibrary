@@ -92,14 +92,36 @@ npm start
 
 ### Desktop
 
-Portable builds start the same server on `127.0.0.1` and a bundled unmodified slskd. First launch asks for a Soulseek username, password, and music folder. The folder is shared. App data stays beside the portable file when that folder is writable.
+Portable builds start the same server on `127.0.0.1` and a bundled unmodified slskd. Nothing listens on the LAN.
+
+| Build | File | Notes |
+| --- | --- | --- |
+| Linux x86_64 | `P2PLibrary-0.2.0-linux-x86_64.AppImage` | `chmod +x`, then run. |
+| Windows x64 | `P2PLibrary-0.2.0-win-x64.exe` | Portable, no installer. SmartScreen warns because it is unsigned. |
+| macOS Apple Silicon | `P2PLibrary-0.2.0-mac-arm64.zip` | Unsigned: right-click, Open the first time. |
+
+Downloads: [v0.2.0](https://github.com/jrayala-livecode/P2PLibrary/releases/tag/v0.2.0). Site: [jrayala-livecode.github.io/P2PLibrary](https://jrayala-livecode.github.io/P2PLibrary/).
+
+First launch:
+
+- **Sign in** with a Soulseek account, or **Create account**: Soulseek has no sign-up page, the first login with an unused name creates it.
+- Pick the music folder. It is shared on Soulseek; clients that share nothing get banned.
+- The app checks the login before saving anything. A wrong password shows inline; nothing hangs.
+
+Later launches show a progress window (Soulseek client, login, library). If the saved account stops working you can fix it, continue without Soulseek, or quit.
+
+Settings (`Ctrl+,`, or the link on the web Settings page): account, music and download folders, optional Last.fm API key and secret, fixed Soulseek listen port. Saving restarts the app. The menu also opens the data folder and the slskd log.
+
+App data lives in `P2PLibrary-data` beside the portable file when that folder is writable, otherwise in the user data folder (`~/.local/share/p2plibrary`, `%LOCALAPPDATA%\P2PLibrary`, `~/Library/Application Support/P2PLibrary`). Set `P2P_DATA` to override.
+
+Build locally:
 
 ```bash
 npm ci
 npm run dist:linux   # or dist:win / dist:mac
 ```
 
-Linux produces an AppImage, Windows a portable exe, macOS a zip, under `release/`. slskd is downloaded at build time and is not committed. Downloads: [v0.1.0](https://github.com/jrayala-livecode/P2PLibrary/releases/tag/v0.1.0). Site: [jrayala-livecode.github.io/P2PLibrary](https://jrayala-livecode.github.io/P2PLibrary/).
+Output lands under `release/`. slskd is downloaded at build time and is not committed.
 
 Dev (API + Vite UI):
 

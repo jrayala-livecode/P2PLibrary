@@ -11,6 +11,7 @@
     libraryPath: string;
     slskdUrl: string;
     shareReminder: string;
+    desktop?: boolean;
   };
 
   type LastFmStatus = { enabled: boolean; canConnect: boolean; user: string | null };
@@ -132,7 +133,13 @@
 
     <h2>Last.fm</h2>
     {#if !lastfm?.enabled}
-      <p class="muted" data-testid="lastfm-missing">Add LASTFM_API_KEY to the server .env to enable discovery and scrobbling.</p>
+      <p class="muted" data-testid="lastfm-missing">
+        {#if settings.desktop}
+          Add your Last.fm API key in <a href="/desktop/settings" target="_blank" data-testid="desktop-settings">desktop settings</a> to enable discovery and scrobbling.
+        {:else}
+          Add LASTFM_API_KEY to the server .env to enable discovery and scrobbling.
+        {/if}
+      </p>
     {:else if lastfm.user}
       <p data-testid="lastfm-user">Connected as <strong>{lastfm.user}</strong>. Plays are scrobbled after half the song or four minutes.</p>
       <button type="button" class="btn btn-ghost" data-testid="lastfm-disconnect" onclick={disconnectLastFm}>Disconnect</button>
@@ -153,6 +160,9 @@
       <dt>slskd</dt>
       <dd>{settings.slskdUrl}</dd>
     </dl>
+    {#if settings.desktop}
+      <p class="muted">Change the account, folders, and ports in <a href="/desktop/settings" target="_blank">desktop settings</a> (Ctrl+,).</p>
+    {/if}
 
     <div class="actions">
       <button type="button" class="btn btn-primary" data-testid="save-settings" onclick={save}>Save</button>
